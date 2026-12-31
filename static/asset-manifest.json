@@ -9,13 +9,17 @@
       "bytes": 79022,
       "sha256": "3f0f74280ef91ed2abf27ef493148a5e38b903f90cb4633154dfed165dfad4af"
     },
+    "/static/apple-polish.css": {
+      "bytes": 12448,
+      "sha256": "78865e608c2aacba3a25547825b8061c32ad8f199d161317e489b799398fd13a"
+    },
     "/static/business.css": {
       "bytes": 13208,
       "sha256": "f4f5994deeaee511b9ab6e650783aec594dd2e5ea22cd2185425f937f576b783"
     },
     "/static/business.js": {
-      "bytes": 72857,
-      "sha256": "538ef3bfcf2c417b5b24c0b7ee78325fd64ace1e26f04c4eecaab04959182b5e"
+      "bytes": 72841,
+      "sha256": "275daa8dbd083a847ad6c445b49224da63af4c0f33e3cc5d7649e45a56df9a1d"
     },
     "/static/capacity.css": {
       "bytes": 6241,
@@ -90,8 +94,8 @@
       "sha256": "e0ff46d56de2cbc47abe0d5f1c78967e0f2ed4923d33f33ed1d315d61bb01d81"
     },
     "/static/index.html": {
-      "bytes": 30736,
-      "sha256": "958608a0b02135eb7f3288ba6f0a8ef1025249fdd00697a9536c8dc702422af7"
+      "bytes": 32152,
+      "sha256": "b88329efe19906959363b4cab00fe5129cbe1b8b2c46b4d5243a4756639bc015"
     },
     "/static/interface.css": {
       "bytes": 8568,

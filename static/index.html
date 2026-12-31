@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/static/observability.css?v=20261230-ui6">
     <link rel="stylesheet" href="/static/knowledge.css?v=20261230-ui6">
     <link rel="stylesheet" href="/static/organization.css?v=20261230-ui6">
+    <link rel="stylesheet" href="/static/apple-polish.css?v=20261231-ui1">
     <!-- Markdown 渲染库 -->
     <script src="/static/vendor/marked@11.1.1/marked.min.js"
             integrity="sha384-zbcZAIxlvJtNE3Dp5nxLXdXtXyxwOdnILY1TDPVmKFhl4r4nSUG1r8bcFXGVa4Te"
@@ -144,6 +145,19 @@
             </header>
             <section class="oc-board" id="workspacePanel" aria-label="值班概览">
                 <div class="oc-wrap">
+                    <section class="command-hero" aria-labelledby="commandHeroTitle">
+                        <div class="command-hero-copy">
+                            <p class="command-hero-kicker"><span class="command-hero-dot" aria-hidden="true"></span>AI 驱动的值班控制中心</p>
+                            <h2 id="commandHeroTitle">把告警，变成可执行的下一步</h2>
+                            <p>聚合上下文、核对证据、记录处置，让每一次响应都有依据。</p>
+                        </div>
+                        <div class="command-hero-rail" role="list" aria-label="工作流能力">
+                            <span class="hero-chip" role="listitem"><svg class="oc-icon" aria-hidden="true"><use href="#i-bell"/></svg>告警聚合</span>
+                            <span class="hero-chip" role="listitem"><svg class="oc-icon" aria-hidden="true"><use href="#i-book"/></svg>证据检索</span>
+                            <span class="hero-chip" role="listitem"><svg class="oc-icon" aria-hidden="true"><use href="#i-shield"/></svg>处置审计</span>
+                        </div>
+                        <div class="command-hero-signal" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                    </section>
                     <div class="oc-heading">
                         <div class="period-picker">
                             <svg class="oc-icon" aria-hidden="true"><use href="#i-date"/></svg>
