@@ -28,7 +28,8 @@ def test_startup_reports_success_only_after_health_check(tmp_path, health_failur
         "POSTGRES_USER=oncall\nPOSTGRES_PASSWORD=" + "pg-13579bdf02468ace" * 2 + "\n"
         "RABBITMQ_DEFAULT_USER=oncall\nRABBITMQ_DEFAULT_PASS=" + "mq-abcdef0123456789" * 2 + "\n"
         "MINIO_ACCESS_KEY=oncall-minio-test\nMINIO_SECRET_KEY=" + "minio-secret-13579bdf02468ace" * 2 + "\n"
-        "TENCENTCLOUD_SECRET_ID=fake-test-id\nTENCENTCLOUD_SECRET_KEY=fake-test-key\n",
+        "TENCENTCLOUD_SECRET_ID=fake-test-id\nTENCENTCLOUD_SECRET_KEY=fake-test-key\n"
+        "MCP_CLS_MODE=official\n",
         encoding="utf-8",
     )
     stubs = tmp_path / "bin"

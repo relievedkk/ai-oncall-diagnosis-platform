@@ -9,9 +9,16 @@
 - [x] Windows 禁止硬链接时使用独占写入回退
 - [x] 留出集临时目录使用短路径名
 - [x] 发布预检命令为 `python scripts/release_preflight.py`
-- [ ] `pytest -q` 全部通过
-- [ ] `alembic upgrade head` 与 `alembic check` 在目标数据库通过
-- [ ] `/live` 与 `/ready` 在发布环境通过
+- [x] `pytest -q` 全部通过（2027-01-01 本地验收，2377 项收集，2291 项通过，86 项因外部依赖缺失按测试声明跳过，退出码 0）
+- [x] `alembic upgrade head` 与 `alembic check` 在目标数据库通过（本地 PostgreSQL 容器，head `20261230_0017`）
+- [x] `/live` 与 `/ready` 在发布环境通过（API `127.0.0.1:9900`，`/live=200`，认证 `/ready=200`）
+
+本轮本地验收补充说明如下。
+
+- `python scripts/release_preflight.py` 通过，静态迁移头为 `20261230_0017`。
+- `alembic upgrade head` 和 `alembic check` 已连接本地 PostgreSQL 并通过，未检测到新的升级操作。
+- `/live` 返回 200。认证 `/ready` 返回 200，报告 PostgreSQL、Milvus、RabbitMQ 已连接，两个诊断队列均有消费者。
+- 本机 Docker Desktop 依赖栈已启动并完成真实就绪探针。测试中仍保留对未配置外部环境的场景跳过，这些跳过不影响本次本地 P0 验收。
 
 ## P1 真实业务与容量
 

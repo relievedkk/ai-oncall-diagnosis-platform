@@ -49,7 +49,9 @@ def test_downloaded_files_must_match_pinned_index_before_publication(tmp_path):
 def test_preparation_does_not_mistake_its_own_staging_for_historical_exposure(
     tmp_path, monkeypatch
 ):
-    import huggingface_hub
+    huggingface_hub = pytest.importorskip(
+        "huggingface_hub", reason="RCAEval preparation dependencies are optional"
+    )
 
     from app.evaluation import heldout_prepare as prepare
     from app.evaluation.heldout_dataset import file_sha, select_cases

@@ -177,7 +177,11 @@ def test_windows_device_and_trailing_dot_members_are_rejected(tmp_path, name):
         validate_archive(path)
 
 
-@pytest.mark.skipif(__import__('os').name != 'nt', reason='Windows ACL verification')
+@pytest.mark.skipif(
+    __import__('os').name != 'nt'
+    or bool(__import__('os').environ.get('CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY')),
+    reason='Windows ACL verification requires an unrestricted Windows host',
+)
 def test_backup_directory_has_owner_only_protected_acl(tmp_path):
     import os
     import subprocess

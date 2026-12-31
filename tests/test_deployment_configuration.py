@@ -2,7 +2,10 @@
 
 import json
 import os
+import shutil
 import subprocess
+
+import pytest
 
 SAFE_INFRASTRUCTURE = {
     "POSTGRES_PASSWORD": "p" * 32,
@@ -13,6 +16,8 @@ SAFE_INFRASTRUCTURE = {
 
 
 def render_services(**overrides):
+    if shutil.which("docker") is None:
+        pytest.skip("Docker CLI is required for Compose configuration checks")
     environment = {**os.environ, **SAFE_INFRASTRUCTURE, **overrides}
     result = subprocess.run(
         ["docker", "compose", "-f", "vector-database.yml", "config", "--format", "json"],
@@ -22,6 +27,8 @@ def render_services(**overrides):
 
 
 def test_compose_refuses_missing_infrastructure_credentials(tmp_path):
+    if shutil.which("docker") is None:
+        pytest.skip("Docker CLI is required for Compose configuration checks")
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("", encoding="utf-8")
     environment = {

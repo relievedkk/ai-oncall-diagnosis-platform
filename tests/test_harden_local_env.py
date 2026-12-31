@@ -262,7 +262,10 @@ def test_protect_env_file_applies_owner_only_posix_mode(tmp_path: Path) -> None:
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Windows DACL behavior")
+@pytest.mark.skipif(
+    os.name != "nt" or bool(os.environ.get("CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY")),
+    reason="Windows DACL behavior requires an unrestricted Windows host",
+)
 def test_protect_env_file_applies_a_real_owner_system_admin_dacl(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text("API_KEY=real-dacl-test-only\n", encoding="utf-8")

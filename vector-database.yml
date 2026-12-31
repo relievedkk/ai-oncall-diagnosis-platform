@@ -248,8 +248,10 @@ services:
     # Fresh installs pin the reviewed mirror in .env.example. A pre-existing .env
     # without that setting keeps its original server version and data format.
     # The legacy minio/minio namespace no longer serves this tag. Keep a
-    # maintained, locally cached image as the default for reproducible startup.
-    image: ${ONCALL_MINIO_IMAGE:-milvusdb/minio:RELEASE.2024-12-18T13-15-44Z}
+    # Existing environments that do not set ONCALL_MINIO_IMAGE must keep the
+    # legacy image so their mounted data volume is not silently upgraded.
+    # New environments receive the pinned image from .env.example.
+    image: ${ONCALL_MINIO_IMAGE:-minio/minio:RELEASE.2023-03-20T20-16-18Z}
     restart: unless-stopped
     environment:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}
