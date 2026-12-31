@@ -108,7 +108,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     _EXPENSIVE_PATHS = {"/api/chat", "/api/chat_stream", "/api/aiops"}
     _UPLOAD_PATHS = {"/api/upload", "/api/index_directory"}
-    _LOGIN_PATHS = {"/api/auth/login"}
+    _LOGIN_PATHS = {"/api/auth/login", "/api/auth/sso/start", "/api/auth/sso/callback"}
 
     def __init__(self, app):
         super().__init__(app)
@@ -124,7 +124,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def _limit_for_path(path: str) -> tuple[str, int]:
-        if path in RateLimitMiddleware._UPLOAD_PATHS:
+        if path in RateLimitMiddleware._UPLOAD_PATHS or (
+            path.startswith("/api/knowledge/") and path.endswith(("/rebuild", "/publish"))
+        ):
             return "upload", config.rate_limit_upload_per_minute
         if path in RateLimitMiddleware._LOGIN_PATHS:
             return "login", config.rate_limit_login_per_minute

@@ -1,0 +1,317 @@
+/* Service monitoring, scoped to the workbench panel. */
+.om-panel {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: var(--body);
+    color: var(--label);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.om-toolbar,
+.om-head,
+.om-components {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.om-toolbar .om-hint {
+    margin-right: auto;
+}
+.om-panel .om-toolbar select,
+.om-panel .om-btn {
+    font: inherit;
+    font-size: var(--subhead);
+    min-width: 0;
+    max-width: 100%;
+    background: var(--bg-cell);
+    color: var(--label);
+    min-height: max(37px, var(--target));
+    border: 1px solid var(--border);
+    border-radius: var(--button-radius);
+    padding: 6px 12px;
+}
+.om-panel button,
+.om-panel select,
+.om-panel summary {
+    cursor: pointer;
+}
+.om-toolbar select:first-child {
+    width: min(340px, 45%);
+    font-weight: 600;
+}
+.om-panel .om-btn:disabled {
+    cursor: wait;
+}
+.om-head {
+    justify-content: space-between;
+}
+.om-panel h2 {
+    font-size: var(--headline);
+    font-weight: 650;
+}
+.om-panel .om-card,
+.om-panel .om-metric {
+    padding: 19px 20px;
+    background: var(--bg-cell);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.om-head,
+.om-split h2 {
+    margin-bottom: 13px;
+}
+.om-panel .om-note,
+.om-hint,
+.om-code {
+    color: var(--label-2);
+    font-size: var(--footnote);
+    line-height: 1.6;
+    margin: 0;
+}
+.om-code {
+    font-family: var(--mono);
+}
+.om-panel .om-danger {
+    color: var(--red-text);
+}
+.om-panel .om-link,
+.om-impact summary {
+    border: none;
+    background: transparent;
+    color: var(--accent-text);
+    font-size: var(--subhead);
+    padding: 4px 0;
+}
+.om-link:hover,
+.om-impact summary:hover,
+.om-samples summary:hover {
+    text-decoration: underline;
+}
+.om-impact {
+    padding-top: 10px;
+}
+.om-impact button {
+    margin: 2px 16px 0 0;
+}
+.om-graph {
+    display: grid;
+    grid-template-columns: 1fr 6% 1.15fr 6% 1fr;
+    align-items: center;
+    border-radius: var(--button-radius);
+    padding: 19px 4%;
+    gap: 3px;
+    background: radial-gradient(circle, var(--separator) 0.8px, transparent 1px) 0 0 / 15px 15px var(--bg-inset);
+}
+.om-graph > * {
+    min-width: 0;
+}
+.om-edge {
+    color: var(--accent-text);
+    text-align: center;
+    font-size: min(1.5625rem, 32px);
+}
+.om-branch {
+    display: grid;
+    gap: 7px;
+    max-height: 205px;
+    overflow: auto;
+    padding: 4px;
+}
+.om-branch h3 {
+    color: var(--label-2);
+    font-size: var(--footnote);
+    font-weight: 600;
+}
+.om-focal,
+.om-node,
+.om-components {
+    border-radius: var(--button-radius);
+    background: var(--bg-cell);
+    padding: 11px 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 3px var(--separator);
+}
+.om-focal {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    display: grid;
+    gap: 4px;
+    text-align: center;
+    padding: 14px 8px 9px;
+}
+.om-focal h3 {
+    font-weight: 650;
+    font-size: var(--body);
+    color: var(--accent-text);
+}
+.om-focal .om-danger,
+.om-node .om-danger {
+    font-size: var(--footnote);
+}
+.om-panel .om-node {
+    width: 100%;
+    color: var(--label);
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    font-size: var(--subhead);
+}
+.om-panel .om-node:hover,
+.om-panel .om-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+.om-node strong,
+.om-alert strong {
+    font-weight: 600;
+}
+.om-components {
+    gap: 5px;
+    padding: 10px;
+}
+.om-components .om-hint {
+    width: 100%;
+}
+.om-tag {
+    background: var(--bg-inset);
+    color: var(--label-2);
+    font-size: var(--footnote);
+    border-radius: 7px;
+    padding: 4px 7px;
+}
+.om-body {
+    display: grid;
+    gap: 17px;
+}
+.om-metrics {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 9px;
+}
+.om-panel .om-metric {
+    padding: 13px;
+    min-height: 120px;
+}
+.om-metric strong {
+    display: block;
+    font-size: clamp(1rem, 1.36vw, 1.375rem);
+    margin-top: 5px;
+    font-weight: 600;
+}
+.om-metric svg {
+    display: block;
+    width: 100%;
+    height: 36px;
+    margin: 8px 0;
+}
+.om-metric path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+.om-samples {
+    color: var(--label-2);
+    font-size: var(--footnote);
+}
+.om-sample-list {
+    overflow: auto;
+    max-height: 135px;
+    font: var(--footnote) / 1.8 var(--mono);
+    margin-top: 8px;
+}
+.om-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+.om-alert {
+    display: grid;
+    gap: 4px;
+    border: none;
+    background: transparent;
+    color: var(--accent-text);
+    padding: 10px 0;
+    border-top: 1px solid var(--separator);
+    width: 100%;
+    text-align: left;
+    font-size: var(--subhead);
+}
+.om-alert:hover {
+    color: var(--accent-text);
+    background: var(--bg-hover);
+}
+.om-mapping {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--separator);
+}
+.om-panel ol {
+    padding-left: 19px;
+    margin: 0;
+}
+.om-panel li {
+    color: var(--label);
+    font-size: var(--subhead);
+    line-height: 1.75;
+    margin-bottom: 7px;
+    white-space: pre-line;
+}
+.om-panel li::marker {
+    color: var(--accent-text);
+}
+@media (max-width: 1130px) {
+    .om-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 940px) {
+    .om-graph {
+        padding: 15px;
+    }
+    .om-toolbar select:first-child {
+        flex: 1;
+        width: 180px;
+    }
+    .om-toolbar .om-hint {
+        display: none;
+    }
+}
+@media (max-width: 655px) {
+    .om-panel .om-card {
+        padding: 15px;
+    }
+    .om-graph,
+    .om-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .om-edge {
+        transform: rotate(90deg);
+        line-height: 1.2;
+    }
+    .om-edge:empty {
+        display: none;
+    }
+    .om-branch {
+        text-align: center;
+    }
+    .om-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .om-panel .om-metric {
+        min-height: 98px;
+    }
+    .om-toolbar select:first-child {
+        flex: 1 0 100%;
+    }
+    .om-toolbar select:nth-child(3) {
+        flex: 1;
+    }
+}

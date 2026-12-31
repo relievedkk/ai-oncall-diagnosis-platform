@@ -8,6 +8,12 @@ import psutil
 from fastapi import Request
 from prometheus_client import Counter, Gauge, Histogram
 
+SOURCE_BATCHES = Counter(
+    "oncall_source_batches",
+    "Business-source webhook batches by configured route, mode and result.",
+    ("source", "mode", "result"),
+)
+
 HTTP_REQUESTS = Counter(
     "oncall_http_requests",
     "HTTP requests handled by the application.",
@@ -23,6 +29,14 @@ AIOPS_DIAGNOSES = Counter(
     "oncall_aiops_diagnoses",
     "AIOps diagnosis runs by trigger and terminal status.",
     ("trigger", "status"),
+)
+DIAGNOSIS_SUBSCRIBERS = Gauge(
+    "oncall_diagnosis_subscribers", "Current diagnosis streams in this API process."
+)
+DIAGNOSIS_POLL_SECONDS = Histogram(
+    "oncall_diagnosis_poll_seconds",
+    "Duration of one persistent diagnosis stream read, including pool wait.",
+    buckets=(0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
 )
 AIOPS_ACTIVE = Gauge(
     "oncall_aiops_active_diagnoses",
@@ -46,6 +60,10 @@ DIAGNOSIS_RECENT_FAILURES = Gauge(
 DIAGNOSIS_OLDEST_WAITING_SECONDS = Gauge(
     "oncall_diagnosis_oldest_waiting_seconds",
     "Age of the oldest queued or retrying durable diagnosis.",
+)
+DIAGNOSIS_EXPIRED_LEASES = Gauge(
+    "oncall_diagnosis_expired_leases",
+    "Running diagnoses whose execution leases have expired or are missing.",
 )
 QUEUE_LAST_SUCCESS_TIMESTAMP_SECONDS = Gauge(
     "oncall_queue_last_success_timestamp_seconds",
@@ -97,6 +115,14 @@ REMEDIATION_CIRCUIT_BREAKER_OPEN = Gauge(
     "oncall_remediation_circuit_breaker_open",
     "Whether automatic remediation is blocked for a target service.",
     ("target_service",),
+)
+PUBLIC_DATA_SOURCES_UP = Gauge(
+    "oncall_public_data_sources_up",
+    "Public source checks that most recently succeeded.",
+)
+PUBLIC_DATA_ACTIVE_INCIDENTS = Gauge(
+    "oncall_public_data_active_incidents",
+    "Active incidents observed in configured public feeds.",
 )
 PROCESS_CPU_PERCENT = Gauge(
     "oncall_process_cpu_percent",

@@ -7,14 +7,20 @@ import unicodedata
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 from loguru import logger
 
 from app.config import config
 from app.core.auth import is_path_allowed
-from app.services.vector_index_service import is_internal_upload_path, vector_index_service
+from app.services.organization import allowed_services
+from app.services.vector_index_service import (
+    UploadConflict,
+    is_internal_upload_path,
+    vector_index_service,
+)
 from app.services.vector_store_manager import IndexCommitUncertain
 
 router = APIRouter()
@@ -26,8 +32,39 @@ ALLOWED_EXTENSIONS = ("txt", "md", "pdf", "docx")
 UPLOAD_CHUNK_SIZE = 1024 * 1024
 
 
-@router.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
+def knowledge_permissions(request: Request) -> dict[str, bool]:
+    principal = getattr(request.state, "principal", None)
+    role = (
+        principal.role
+        if getattr(request.state, "auth_kind", None) == "session" and principal
+        else None
+    )
+    return {"can_upload": role in {"admin", "operator"}, "can_rebuild": role == "admin"}
+
+
+def _require_writer(request: Request, permission: str) -> None:
+    if allowed_services(request) is not None:
+        raise HTTPException(403, "当前账号无权使用全局知识库")
+    # Preserve the deployment scripts that seed the library via the machine API.
+    if not config.auth_enabled or getattr(request.state, "auth_kind", None) == "api_key":
+        return
+    if not knowledge_permissions(request)[permission]:
+        raise HTTPException(403, "当前账号没有知识库写入权限")
+
+
+async def _upload_authorized(request: Request) -> None:
+    _require_writer(request, "can_upload")
+
+
+async def _bulk_authorized(request: Request) -> None:
+    _require_writer(request, "can_rebuild")
+
+
+@router.post("/upload", dependencies=[Depends(_upload_authorized)])
+async def upload_file(
+    file: UploadFile = File(...),
+    expected_revision: Annotated[str | None, Form(pattern=r"^(new|[0-9a-f]{64})$")] = None,
+):
     """
     上传文件并自动创建向量索引
 
@@ -59,6 +96,8 @@ async def upload_file(file: UploadFile = File(...)):
         # 4. 创建上传目录和隔离的临时目录
         UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         temp_dir = UPLOAD_DIR / ".tmp"
+        if temp_dir.resolve() != UPLOAD_DIR.resolve() / ".tmp":
+            raise HTTPException(503, "上传暂存目录不可用")
         temp_dir.mkdir(parents=True, exist_ok=True)
         temp_path = temp_dir / f"{uuid.uuid4().hex}.upload"
 
@@ -83,8 +122,12 @@ async def upload_file(file: UploadFile = File(...)):
             _validate_file_content(temp_path, file_extension)
             storage_filename = f"{digest.hexdigest()[:32]}.{file_extension}"
             object_dir = UPLOAD_DIR / ".objects"
+            if object_dir.resolve() != UPLOAD_DIR.resolve() / ".objects":
+                raise HTTPException(503, "上传对象目录不可用")
             object_dir.mkdir(exist_ok=True)
             file_path = object_dir / storage_filename
+            if file_path.resolve() != UPLOAD_DIR.resolve() / ".objects" / storage_filename:
+                raise HTTPException(503, "上传对象不可用")
             created_new = not file_path.exists()
             if created_new:
                 os.replace(temp_path, file_path)
@@ -99,14 +142,24 @@ async def upload_file(file: UploadFile = File(...)):
         # 6. 自动创建向量索引。该操作是同步且可能较慢，放入线程避免阻塞事件循环。
         try:
             logger.info(f"开始为上传文件创建向量索引: {file_path}")
-            await asyncio.to_thread(
+            document_id = await asyncio.to_thread(
                 vector_index_service.index_uploaded_file,
                 str(file_path),
                 safe_filename,
                 digest.hexdigest(),
                 str(UPLOAD_DIR),
+                expected_revision=expected_revision,
             )
             logger.info(f"向量索引创建成功: {file_path}")
+        except UploadConflict as exc:
+            raise HTTPException(
+                409,
+                detail={
+                    "filename": safe_filename,
+                    "revision": exc.current,
+                    "message": "同名文档已存在或已更新，请核对后再操作",
+                },
+            ) from exc
         except IndexCommitUncertain as e:
             raise HTTPException(
                 status_code=503,
@@ -138,6 +191,7 @@ async def upload_file(file: UploadFile = File(...)):
                 "data": {
                     "filename": safe_filename,
                     "storage_id": storage_filename,
+                    "document_id": document_id,
                     "size": size,
                 },
             },
@@ -150,7 +204,7 @@ async def upload_file(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail="文件上传失败") from e
 
 
-@router.post("/index_directory")
+@router.post("/index_directory", dependencies=[Depends(_bulk_authorized)])
 async def index_directory(
     directory_path: str | None = Query(default=None, min_length=1, max_length=512),
 ):

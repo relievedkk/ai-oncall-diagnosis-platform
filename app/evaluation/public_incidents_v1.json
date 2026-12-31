@@ -1,0 +1,1089 @@
+{
+  "schema": "oncall.public.catalog.v1",
+  "publisher": "GitHub",
+  "cutoff": "2024-02-20",
+  "reports": {
+    "2302": {
+      "published": "2023-03-01",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-february-2023/"
+    },
+    "2303": {
+      "published": "2023-04-05",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-march-2023/"
+    },
+    "2304": {
+      "published": "2023-05-03",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-april-2023/"
+    },
+    "2305": {
+      "published": "2023-06-14",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-may-2023/"
+    },
+    "2306": {
+      "published": "2023-07-12",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-june-2023/"
+    },
+    "2307": {
+      "published": "2023-08-09",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-july-2023/"
+    },
+    "2308": {
+      "published": "2023-09-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-august-2023/"
+    },
+    "2309": {
+      "published": "2023-10-11",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-september-2023/"
+    },
+    "2310": {
+      "published": "2023-11-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-october-2023/"
+    },
+    "2311": {
+      "published": "2023-12-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-november-2023/"
+    },
+    "2312": {
+      "published": "2024-01-17",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-december-2023/"
+    },
+    "2401": {
+      "published": "2024-02-14",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-january-2024/"
+    },
+    "2402": {
+      "published": "2024-03-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-february-2024/"
+    },
+    "2403": {
+      "published": "2024-04-10",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-march-2024/"
+    },
+    "2404": {
+      "published": "2024-05-10",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-april-2024/"
+    },
+    "2405": {
+      "published": "2024-06-12",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-may-2024/"
+    },
+    "2406": {
+      "published": "2024-07-12",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-june-2024/"
+    },
+    "2407": {
+      "published": "2024-08-14",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-july-2024/"
+    },
+    "2408": {
+      "published": "2024-09-11",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-august-2024/"
+    },
+    "2409": {
+      "published": "2024-10-10",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-september-2024/"
+    },
+    "2410": {
+      "published": "2024-11-14",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-october-2024/"
+    },
+    "2411": {
+      "published": "2024-12-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-november-2024/"
+    },
+    "2412": {
+      "published": "2025-01-15",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-december-2024/"
+    },
+    "2501": {
+      "published": "2025-02-12",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-january-2025/"
+    },
+    "2502": {
+      "published": "2025-03-12",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-february-2025/"
+    },
+    "2503": {
+      "published": "2025-04-16",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-march-2025/"
+    },
+    "2504": {
+      "published": "2025-05-14",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-april-2025/"
+    },
+    "2505": {
+      "published": "2025-06-11",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-may-2025/"
+    },
+    "2506": {
+      "published": "2025-07-16",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-june-2025/"
+    },
+    "2507": {
+      "published": "2025-08-13",
+      "url": "https://blog.github.com/news-insights/company-news/github-availability-report-july-2025/"
+    }
+  },
+  "cases": [
+    {
+      "date": "2023-01-30",
+      "report": "2302",
+      "surfaces": [
+        "packages",
+        "pages"
+      ],
+      "signals": [
+        "error",
+        "unavailable"
+      ],
+      "symptom": "容器仓库返回 500，软件包请求和站点构建大面积失败。",
+      "component": "cache",
+      "mechanism": "credential",
+      "cause": "容器仓库启用 Redis 认证后，部署文件中固定的连接配置未能提供正确身份。"
+    },
+    {
+      "date": "2023-02-07",
+      "report": "2302",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "regional",
+        "unavailable"
+      ],
+      "symptom": "东南亚工作空间无法创建、启动或连接，其他地区正常。",
+      "component": "compute",
+      "mechanism": "dependency",
+      "cause": "云供应商承载该区工作空间的数据中心中断。"
+    },
+    {
+      "date": "2023-02-28",
+      "report": "2303",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "regional",
+        "error"
+      ],
+      "symptom": "美国东部工作空间的创建与启动失败增多。",
+      "component": "compute",
+      "mechanism": "dependency",
+      "cause": "供应商分配虚拟机变慢，拖延了工作空间的启动。"
+    },
+    {
+      "date": "2023-03-01",
+      "report": "2303",
+      "surfaces": [
+        "packages"
+      ],
+      "signals": [
+        "latency",
+        "error"
+      ],
+      "symptom": "多个软件包仓库同时响应变慢，出现间歇性 5xx。",
+      "component": "database",
+      "mechanism": "hardware",
+      "cause": "承载 MySQL 的虚拟机节点磁盘异常，连接与查询同时受影响。"
+    },
+    {
+      "date": "2023-03-02",
+      "report": "2303",
+      "surfaces": [
+        "actions"
+      ],
+      "signals": [
+        "error",
+        "tls"
+      ],
+      "symptom": "自动化工作流请求频繁失败，并出现 TLS 校验异常。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "CDN 供应商变更配置，给部分生产地址绑定了错误证书。"
+    },
+    {
+      "date": "2023-03-15",
+      "report": "2303",
+      "surfaces": [
+        "packages"
+      ],
+      "signals": [
+        "latency"
+      ],
+      "symptom": "容器、NPM、NuGet 和 RubyGems 仓库同时延迟升高。",
+      "component": "database",
+      "mechanism": "maintenance",
+      "cause": "维护主库时，未排空的长查询引发阻塞。"
+    },
+    {
+      "date": "2023-03-27",
+      "report": "2304",
+      "surfaces": [
+        "git",
+        "issues",
+        "pulls",
+        "api",
+        "actions",
+        "codespaces",
+        "pages"
+      ],
+      "signals": [
+        "error"
+      ],
+      "symptom": "代码托管、协作、接口和自动化等多项功能同时退化。",
+      "component": "database",
+      "mechanism": "query",
+      "cause": "高频查询变更增加了锁竞争，持续耗尽资源，后续切换未能自动完成。"
+    },
+    {
+      "date": "2023-03-29",
+      "report": "2304",
+      "surfaces": [
+        "actions"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "工作流无法推进，短暂好转后再次停滞。",
+      "component": "database",
+      "mechanism": "saturation",
+      "cause": "后台任务增加读写竞争，数据库代理层的事务池和查询资源耗尽。"
+    },
+    {
+      "date": "2023-03-31",
+      "report": "2304",
+      "surfaces": [
+        "pulls"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "部分仓库管理员打开合并请求文件页时持续收到 500。",
+      "component": "application",
+      "mechanism": "configuration",
+      "cause": "功能推广通知的过期时间配置错误，页面代码仍引用已失效的常量。"
+    },
+    {
+      "date": "2023-04-18",
+      "report": "2304",
+      "surfaces": [
+        "issues",
+        "pulls"
+      ],
+      "signals": [
+        "unavailable",
+        "error"
+      ],
+      "symptom": "访问议题和合并请求时持续返回 5xx。",
+      "component": "database",
+      "mechanism": "maintenance",
+      "cause": "数据库基础设施滚动变更误删仍在接收请求的节点。"
+    },
+    {
+      "date": "2023-05-09",
+      "report": "2305",
+      "surfaces": [
+        "git",
+        "pulls",
+        "issues",
+        "actions",
+        "api",
+        "webhooks"
+      ],
+      "signals": [
+        "error",
+        "unavailable"
+      ],
+      "symptom": "代码读写失败，自动化、回调、协作和接口一起受影响。",
+      "component": "database",
+      "mechanism": "software",
+      "cause": "所用数据库版本存在崩溃缺陷，该集群的特殊配置使问题更易触发。"
+    },
+    {
+      "date": "2023-05-10",
+      "report": "2305",
+      "surfaces": [
+        "auth",
+        "actions",
+        "api",
+        "codespaces",
+        "git",
+        "pages",
+        "pulls"
+      ],
+      "signals": [
+        "error",
+        "timeout"
+      ],
+      "symptom": "应用令牌签发失败，多个依赖授权的接口与工作流不可用。",
+      "component": "database",
+      "mechanism": "query",
+      "cause": "新请求触发代价高的权限数据写事务，反复超时。"
+    },
+    {
+      "date": "2023-05-16",
+      "report": "2305",
+      "surfaces": [
+        "git",
+        "pulls",
+        "issues",
+        "api",
+        "actions",
+        "pages",
+        "codespaces"
+      ],
+      "signals": [
+        "unavailable",
+        "partial"
+      ],
+      "symptom": "议题、合并请求及代码操作不可用，其余多项功能部分失败。",
+      "component": "database",
+      "mechanism": "hardware",
+      "cause": "键值数据主库硬件崩溃，自动选主因丢失数据的风险中止。"
+    },
+    {
+      "date": "2023-06-07",
+      "report": "2306",
+      "surfaces": [
+        "webhooks",
+        "actions",
+        "git"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "推送代码后自动化与回调延迟，最长接近一小时。",
+      "component": "queue",
+      "mechanism": "saturation",
+      "cause": "单个仓库密集推送使任务访问 Git 后端时被限速，积压蔓延至后台队列。"
+    },
+    {
+      "date": "2023-07-21",
+      "report": "2307",
+      "surfaces": [
+        "platform"
+      ],
+      "signals": [
+        "partial",
+        "error"
+      ],
+      "symptom": "多项服务同时部分不可用，请求改道后用户影响减轻。",
+      "component": "compute",
+      "mechanism": "hardware",
+      "cause": "一个数据中心部分断电，导致计算能力骤减。"
+    },
+    {
+      "date": "2023-08-15",
+      "report": "2308",
+      "surfaces": [
+        "webhooks"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "回调投递持续变慢，最长延迟超过四小时。",
+      "component": "queue",
+      "mechanism": "saturation",
+      "cause": "投递量持续飙升，超过回调队列的消化能力。"
+    },
+    {
+      "date": "2023-08-29",
+      "report": "2308",
+      "surfaces": [
+        "webhooks",
+        "actions"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "回调和自动化等异步任务普遍延后。",
+      "component": "queue",
+      "mechanism": "configuration",
+      "cause": "CPU 限速叠加过短的消费者会话超时，Kafka 消费者反复重组，分发停滞。"
+    },
+    {
+      "date": "2023-09-05",
+      "report": "2309",
+      "surfaces": [
+        "platform"
+      ],
+      "signals": [
+        "error",
+        "unavailable"
+      ],
+      "symptom": "大量面向用户的服务同时不可用或性能退化。",
+      "component": "database",
+      "mechanism": "hardware",
+      "cause": "共享数据主机的底层文件系统写入出错，导致主库不可用。"
+    },
+    {
+      "date": "2023-09-19",
+      "report": "2309",
+      "surfaces": [
+        "projects"
+      ],
+      "signals": [
+        "unavailable",
+        "partial"
+      ],
+      "symptom": "项目看板中绝大部分数据无法访问。",
+      "component": "database",
+      "mechanism": "configuration",
+      "cause": "主数据存储迁移时索引约束配错，破坏了项目数据的可用性。"
+    },
+    {
+      "date": "2023-10-17",
+      "report": "2310",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "约三分之二的开发环境用户创建或启动工作空间失败。",
+      "component": "identity",
+      "mechanism": "saturation",
+      "cause": "增加新区域带来额外认证请求，全局第三方依赖对区域认证层限流。"
+    },
+    {
+      "date": "2023-10-25",
+      "report": "2310",
+      "surfaces": [
+        "copilot"
+      ],
+      "signals": [
+        "error",
+        "regional"
+      ],
+      "symptom": "多个区域间歇出现代码补全请求失败。",
+      "component": "compute",
+      "mechanism": "maintenance",
+      "cause": "自动流程升级承载补全模型的节点，部分区域服务中断。"
+    },
+    {
+      "date": "2023-11-03",
+      "report": "2311",
+      "surfaces": [
+        "web",
+        "api",
+        "auth"
+      ],
+      "signals": [
+        "error"
+      ],
+      "symptom": "网页和 API 大量返回 404 或其他错误，授权请求失败。",
+      "component": "identity",
+      "mechanism": "software",
+      "cause": "授权服务的优化引入内存泄漏，在高负载下暴露。"
+    },
+    {
+      "date": "2023-12-27",
+      "report": "2312",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "unavailable",
+        "error"
+      ],
+      "symptom": "工作空间创建全部失败，部分旧环境也无法恢复。",
+      "component": "identity",
+      "mechanism": "credential",
+      "cause": "轮换密钥回退时禁用旧密钥，暴露了服务间读取密钥的缺陷。"
+    },
+    {
+      "date": "2023-12-28",
+      "report": "2312",
+      "surfaces": [
+        "mail",
+        "actions"
+      ],
+      "signals": [
+        "partial",
+        "missing"
+      ],
+      "symptom": "部分持续集成和代码片段相关的通知邮件没有发出。",
+      "component": "identity",
+      "mechanism": "credential",
+      "cause": "轮换后部分 SMTP 服务未获得新凭据，后端投递认证失败。"
+    },
+    {
+      "date": "2023-12-29",
+      "report": "2312",
+      "surfaces": [
+        "auth",
+        "web"
+      ],
+      "signals": [
+        "unavailable",
+        "partial"
+      ],
+      "symptom": "注册和新登录失败，已有会话仍可使用。",
+      "component": "cache",
+      "mechanism": "credential",
+      "cause": "凭据轮换没有同步到前端缓存，未登录访问路径出现身份不匹配。"
+    },
+    {
+      "date": "2024-01-09",
+      "report": "2401",
+      "surfaces": [
+        "platform",
+        "git"
+      ],
+      "signals": [
+        "timeout",
+        "latency",
+        "regional"
+      ],
+      "symptom": "单个站点建立连接变慢，Git 等服务出现超时或 5xx。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "主机滚动升级期间可用容量减少，过低的并发连接上限阻塞了请求。"
+    },
+    {
+      "date": "2024-01-31",
+      "report": "2401",
+      "surfaces": [
+        "auth",
+        "web"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "部分启用了 IP 允许列表的客户无法从原先放行的地址访问。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "部分边缘负载均衡器把 IPv4 地址改为映射格式，允许列表没有正确识别。"
+    },
+    {
+      "date": "2024-02-26",
+      "report": "2402",
+      "surfaces": [
+        "webhooks",
+        "actions",
+        "pulls"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "回调投递、工作流和合并请求界面更新延迟。",
+      "component": "queue",
+      "mechanism": "saturation",
+      "cause": "后台任务队列容量到顶，自动故障切换也未能接管。"
+    },
+    {
+      "date": "2024-03-11",
+      "report": "2403",
+      "surfaces": [
+        "api",
+        "copilot",
+        "auth"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "API、代码助手、密钥扫描和移动端二次验证间歇失败。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "网络配置被发布到错误环境，一处数据中心的回退又被缺失字段阻塞。"
+    },
+    {
+      "date": "2024-03-15",
+      "report": "2403",
+      "surfaces": [
+        "codespaces",
+        "actions",
+        "pages"
+      ],
+      "signals": [
+        "error"
+      ],
+      "symptom": "云开发环境、自动化和静态站点同时出现错误。",
+      "component": "identity",
+      "mechanism": "software",
+      "cause": "权限系统升级框架后发出新语法，生产环境的一部分数据库代理无法解析。"
+    },
+    {
+      "date": "2024-04-05",
+      "report": "2404",
+      "surfaces": [
+        "web",
+        "api",
+        "actions"
+      ],
+      "signals": [
+        "error",
+        "unavailable"
+      ],
+      "symptom": "网页和接口报错增加，大量自动化工作流未能启动。",
+      "component": "database",
+      "mechanism": "configuration",
+      "cause": "数据库负载均衡变更导致一处数据中心的多个关键数据库连接失效。"
+    },
+    {
+      "date": "2024-04-10",
+      "report": "2404",
+      "surfaces": [
+        "web",
+        "git",
+        "issues",
+        "pulls",
+        "search"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "网页编辑文件失败率明显升高，仓库管理、协作和搜索也受影响。",
+      "component": "database",
+      "mechanism": "query",
+      "cause": "当天较早的事件由没有限制范围的查询拖垮主库。"
+    },
+    {
+      "date": "2024-04-11",
+      "report": "2404",
+      "surfaces": [
+        "mail",
+        "auth"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "密码重置和陌生设备验证邮件延迟，部分用户无法及时登录。",
+      "component": "queue",
+      "mechanism": "saturation",
+      "cause": "共享资源池负载升高，另一个后台队列异常阻止邮件队列处理任务。"
+    },
+    {
+      "date": "2024-05-21",
+      "report": "2405",
+      "surfaces": [
+        "copilot",
+        "actions",
+        "migration"
+      ],
+      "signals": [
+        "delay",
+        "latency"
+      ],
+      "symptom": "聊天响应变慢，运行器已成功结束但页面状态仍旧，仓库迁移耗时增长。",
+      "component": "network",
+      "mechanism": "maintenance",
+      "cause": "上游操作系统升级后集群内流量分配失衡，引发访问延迟。"
+    },
+    {
+      "date": "2024-06-05",
+      "report": "2406",
+      "surfaces": [
+        "issues",
+        "projects"
+      ],
+      "signals": [
+        "missing"
+      ],
+      "symptom": "议题时间线上没有显示看板成员变动和状态变更。",
+      "component": "identity",
+      "mechanism": "credential",
+      "cause": "配置简化中的缺陷使一个后端在轮换后仍使用过期凭据。"
+    },
+    {
+      "date": "2024-06-27",
+      "report": "2406",
+      "surfaces": [
+        "migration"
+      ],
+      "signals": [
+        "unavailable",
+        "error"
+      ],
+      "symptom": "进行中的迁移全部失败，新任务暂停。",
+      "component": "identity",
+      "mechanism": "credential",
+      "cause": "迁移所依赖的基础设施凭据失效，需要人工处置。"
+    },
+    {
+      "date": "2024-07-05",
+      "report": "2407",
+      "surfaces": [
+        "webhooks"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "回调投递平均延迟约二十四分钟，部分超过一小时。",
+      "component": "queue",
+      "mechanism": "configuration",
+      "cause": "变更移除了回调后台任务请求中的身份认证，导致任务不能正常提交。"
+    },
+    {
+      "date": "2024-07-13",
+      "report": "2407",
+      "surfaces": [
+        "copilot"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "代码补全和对话部分失败，扫描后的自动修复建议缺失或延迟。",
+      "component": "compute",
+      "mechanism": "maintenance",
+      "cause": "协作方清理作业错误选中承载关键资源的资源组并移除资源。"
+    },
+    {
+      "date": "2024-07-16",
+      "report": "2407",
+      "surfaces": [
+        "copilot"
+      ],
+      "signals": [
+        "unavailable",
+        "error"
+      ],
+      "symptom": "代码助手的对话请求几乎全部被拒绝。",
+      "component": "application",
+      "mechanism": "dependency",
+      "cause": "供应商维护时连接断开，集中重连使下游服务无法承载请求。"
+    },
+    {
+      "date": "2024-07-18",
+      "report": "2407",
+      "surfaces": [
+        "actions",
+        "copilot",
+        "pages"
+      ],
+      "signals": [
+        "delay",
+        "error"
+      ],
+      "symptom": "大量自动化和站点部署任务卡在排队阶段，自托管运行器无法注册。",
+      "component": "network",
+      "mechanism": "dependency",
+      "cause": "上游网络故障导致区域后端不可达，已有复制策略也未能支持单区失联。"
+    },
+    {
+      "date": "2024-08-14",
+      "report": "2408",
+      "surfaces": [
+        "platform"
+      ],
+      "signals": [
+        "unavailable"
+      ],
+      "symptom": "所有用户均无法访问平台的各项服务。",
+      "component": "database",
+      "mechanism": "configuration",
+      "cause": "错误配置使数据库无法响应路由层健康检查，只读端点因此失联。"
+    },
+    {
+      "date": "2024-09-16",
+      "report": "2409",
+      "surfaces": [
+        "actions",
+        "pages"
+      ],
+      "signals": [
+        "delay"
+      ],
+      "symptom": "工作流和从源分支进行的站点部署长时间等待。",
+      "component": "compute",
+      "mechanism": "configuration",
+      "cause": "运行器连接管理服务配置错误，进程的 CPU 使用受到限制。"
+    },
+    {
+      "date": "2024-09-24",
+      "report": "2409",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "云工作空间连接中断，约四分之一的请求失败。",
+      "component": "network",
+      "mechanism": "saturation",
+      "cause": "发布后外连增加，耗尽了地址转换端口。"
+    },
+    {
+      "date": "2024-09-30",
+      "report": "2409",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "unavailable",
+        "regional"
+      ],
+      "symptom": "印度中部无法新建工作空间，已有空间可恢复，其他区域正常。",
+      "component": "storage",
+      "mechanism": "saturation",
+      "cause": "区域存储余量不足，分配缺陷进一步压缩可用空间。"
+    },
+    {
+      "date": "2024-10-11",
+      "report": "2410",
+      "surfaces": [
+        "search",
+        "copilot",
+        "actions"
+      ],
+      "signals": [
+        "unavailable",
+        "delay"
+      ],
+      "symptom": "代码搜索完全失败，部分补全和自动化运行延迟。",
+      "component": "network",
+      "mechanism": "maintenance",
+      "cause": "数据库迁移后站点 DNS 无法解析，恢复操作又引发级联异常。"
+    },
+    {
+      "date": "2024-11-19",
+      "report": "2411",
+      "surfaces": [
+        "notifications"
+      ],
+      "signals": [
+        "delay",
+        "unavailable"
+      ],
+      "symptom": "所有用户的站内通知一度停止投递，平均延后约一小时。",
+      "component": "database",
+      "mechanism": "maintenance",
+      "cause": "维护完成后数据库主机仍为只读，阻止通知落库。"
+    },
+    {
+      "date": "2024-12-17",
+      "report": "2412",
+      "surfaces": [
+        "web",
+        "auth",
+        "git",
+        "pulls",
+        "issues"
+      ],
+      "signals": [
+        "error",
+        "timeout"
+      ],
+      "symptom": "网页登录、浏览仓库、创建合并请求和评论间歇出错，页面不再自动更新。",
+      "component": "application",
+      "mechanism": "saturation",
+      "cause": "维护误伤实时更新服务，客户端密集刷新使 Web 服务过载。"
+    },
+    {
+      "date": "2024-12-20",
+      "report": "2412",
+      "surfaces": [
+        "web"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "部分营销页面对所有访问者返回 500，其他主要功能可用。",
+      "component": "application",
+      "mechanism": "dependency",
+      "cause": "提供部分营销页面能力的第三方服务局部中断。"
+    },
+    {
+      "date": "2025-01-09",
+      "report": "2501",
+      "surfaces": [
+        "platform"
+      ],
+      "signals": [
+        "error"
+      ],
+      "symptom": "多项功能出现 500，波及范围广。",
+      "component": "database",
+      "mechanism": "query",
+      "cause": "发布引入的查询耗尽主数据库资源。"
+    },
+    {
+      "date": "2025-01-13",
+      "report": "2501",
+      "surfaces": [
+        "git"
+      ],
+      "signals": [
+        "unavailable"
+      ],
+      "symptom": "所有 Git 读写操作均不可用。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "路由与测试配置变更导致内部负载均衡器丢弃 Git 依赖的跨服务请求。"
+    },
+    {
+      "date": "2025-01-30",
+      "report": "2501",
+      "surfaces": [
+        "web"
+      ],
+      "signals": [
+        "error",
+        "latency"
+      ],
+      "symptom": "网页失败率一度超过四成，成功请求平均也要三秒以上。",
+      "component": "cache",
+      "mechanism": "hardware",
+      "cause": "限速所依赖的缓存层硬件故障，缺少自动切换使影响持续。"
+    },
+    {
+      "date": "2025-02-03",
+      "report": "2502",
+      "surfaces": [
+        "migration"
+      ],
+      "signals": [
+        "unavailable",
+        "error"
+      ],
+      "symptom": "所有用户的迁移请求失败。",
+      "component": "compute",
+      "mechanism": "maintenance",
+      "cause": "系统组件部署导致任务所需的容器镜像缺失。"
+    },
+    {
+      "date": "2025-03-29",
+      "report": "2503",
+      "surfaces": [
+        "mail",
+        "web"
+      ],
+      "signals": [
+        "error"
+      ],
+      "symptom": "用户不能在网页退订推广邮件，部分订阅确认失败。",
+      "component": "identity",
+      "mechanism": "credential",
+      "cause": "内部调用凭据过期，监控缺陷使到期前未能提前发现。"
+    },
+    {
+      "date": "2025-04-11",
+      "report": "2504",
+      "surfaces": [
+        "codespaces"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "约四分之三的云工作空间用户无法创建或启动环境。",
+      "component": "application",
+      "mechanism": "configuration",
+      "cause": "对内部依赖的手动配置调整破坏了工作空间创建和启动流程。"
+    },
+    {
+      "date": "2025-04-23",
+      "report": "2504",
+      "surfaces": [
+        "platform"
+      ],
+      "signals": [
+        "error",
+        "partial"
+      ],
+      "symptom": "多个服务同时出现少量间歇性请求错误，失败率约百分之二至五。",
+      "component": "database",
+      "mechanism": "saturation",
+      "cause": "当天早间的表结构迁移与查询负载争抢资源，使数据库连接饱和。"
+    },
+    {
+      "date": "2025-05-01",
+      "report": "2505",
+      "surfaces": [
+        "issues"
+      ],
+      "signals": [
+        "error",
+        "unavailable"
+      ],
+      "symptom": "议题无法上传附件，受影响的是浏览器上传操作。",
+      "component": "application",
+      "mechanism": "software",
+      "cause": "新功能给客户端请求添加自定义头，触发跨域校验错误。"
+    },
+    {
+      "date": "2025-05-28",
+      "report": "2505",
+      "surfaces": [
+        "actions"
+      ],
+      "signals": [
+        "delay",
+        "partial"
+      ],
+      "symptom": "公开仓库使用指定 Ubuntu 托管运行器的工作流启动变慢。",
+      "component": "cache",
+      "mechanism": "configuration",
+      "cause": "故障切换后后端缓存行为配置错误，影响运行器分配。"
+    },
+    {
+      "date": "2025-05-30",
+      "report": "2505",
+      "surfaces": [
+        "notifications"
+      ],
+      "signals": [
+        "unavailable",
+        "missing"
+      ],
+      "symptom": "协作软件集成无法处理用户请求或发送通知，但链接预览仍然可用。",
+      "component": "identity",
+      "mechanism": "dependency",
+      "cause": "下游身份提供方的认证异常使集成失去正常访问能力。"
+    },
+    {
+      "date": "2025-06-05",
+      "report": "2506",
+      "surfaces": [
+        "actions"
+      ],
+      "signals": [
+        "delay",
+        "error"
+      ],
+      "symptom": "大量运行启动延后，另有部分任务间歇失败。",
+      "component": "application",
+      "mechanism": "configuration",
+      "cause": "服务间流量突增暴露了错误的限流配置，阻塞工作流启动关键路径。"
+    },
+    {
+      "date": "2025-06-17",
+      "report": "2506",
+      "surfaces": [
+        "web",
+        "actions",
+        "git"
+      ],
+      "signals": [
+        "error",
+        "delay"
+      ],
+      "symptom": "已登录用户网页访问异常，部分自动化运行和大文件请求失败。",
+      "component": "network",
+      "mechanism": "configuration",
+      "cause": "部分网络设备的内部路由策略更新，使数据中心内某些地址段不可达。"
+    },
+    {
+      "date": "2025-07-28",
+      "report": "2507",
+      "surfaces": [
+        "migration"
+      ],
+      "signals": [
+        "unavailable"
+      ],
+      "symptom": "企业迁移服务不能处理导入任务，持续数小时。",
+      "component": "compute",
+      "mechanism": "maintenance",
+      "cause": "例行改进误停用迁移组件且原配置无法恢复，需要重新供应资源。"
+    }
+  ]
+}

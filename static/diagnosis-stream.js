@@ -58,8 +58,21 @@
             signal.addEventListener('abort', abort, {once: true});
         });
     }
+    function queryDescription(event) {
+        const labels = {metric: '服务指标', log: '服务日志', alert: '活跃告警', knowledge: '运维文档', topology_edge: '服务依赖'};
+        const summary = event.summary || event.message || '';
+        if (/^Prometheus 当前活跃告警：\d+ 条$/.test(summary)) return summary;
+        if (Object.hasOwn(labels, event.evidence_type)) return labels[event.evidence_type];
+        if (event.source || /^已采集 .*证据/.test(summary)) return '工具查询';
+        return summary || '工具查询';
+    }
     function reduceProgress(progress, event) {
-        const next = {log: progress?.log || '', report: progress?.report || '', diagnosisResult: progress?.diagnosisResult || null};
+        // Count the durable, deduplicated events in this attempt. Worker deltas and
+        // replanning can change the denominator or emit "1/1" for a later step.
+        const attempt = event.attempt ?? progress?.attempt;
+        const retry = progress?.attempt != null && attempt !== progress.attempt;
+        const next = {log: progress?.log || '', report: progress?.report || '', diagnosisResult: progress?.diagnosisResult || null,
+            attempt, stepCount: retry ? 0 : (progress?.stepCount || 0), queryCount: retry ? 0 : (progress?.queryCount || 0)};
         if (event.diagnosis_result && typeof event.diagnosis_result === 'object') next.diagnosisResult = event.diagnosis_result;
         if (event.type === 'report') {
             next.report = event.report || next.report;
@@ -69,8 +82,13 @@
         else if (event.type === 'complete') next.report = event.response || event.diagnosis?.report || next.report;
         else if (event.type === 'content') next.log += event.data || '';
         else if (event.type === 'plan') next.log += `\n\n## 📋 执行计划\n${event.message || ''}\n${(event.plan || []).map(x => `- ${x}`).join('\n')}\n`;
-        else if (event.type === 'step_complete') next.log += `\n✅ ${event.message || event.current_step || '步骤完成'}\n`;
-        else if (event.type === 'evidence') next.log += `\n🔎 ${event.summary || event.message || '已采集诊断证据'}\n`;
+        else if (event.type === 'step_complete') {
+            next.stepCount++;
+            next.log += `\n✅ 第 ${next.stepCount} 步完成${event.current_step ? ' · ' + event.current_step : ''}\n`;
+        } else if (event.type === 'evidence') {
+            next.queryCount++;
+            next.log += `\n🔎 查询结果 ${next.queryCount} · ${queryDescription(event)}\n`;
+        }
         else if (event.type === 'status') next.log += `\n⏳ ${event.message || ''}\n`;
         else if (event.type === 'error') {
             next.log += `\n${event.message || event.data || '诊断任务未完成'}\n`;

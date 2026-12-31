@@ -14,6 +14,30 @@ groups:
 
   - name: ai-oncall-agent-golden-signals
     rules:
+      # Matched API requests only. Keep /live, /ready, static files and UI traffic
+      # out of the denominator. Calculate increases before aggregating replicas.
+      - alert: PlatformAPIHighErrorBudgetBurn
+        expr: |
+          (
+            sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*",status=~"5.."}[5m]))
+              > 14.4 * 0.001 * sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*"}[5m]))
+          )
+          and
+          (
+            sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*",status=~"5.."}[1h]))
+              > 14.4 * 0.001 * sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*"}[1h]))
+          )
+          and sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*"}[5m])) >= 100
+          and sum(increase(oncall_http_requests_total{job="ai-oncall-agent",route=~"/api/.*"}[1h])) >= 1000
+        for: 2m
+        labels:
+          oncall_route: operations
+          severity: critical
+          service: ai-oncall-agent
+        annotations:
+          summary: 平台 API 可用性错误预算消耗过快
+          description: 以 99.9% 可用性为目标，最近 5 分钟及 1 小时 API 的 5xx 比例均超过 1.44%，已持续 2 分钟。请检查各副本、依赖和最近发布。
+
       - alert: HighHTTPErrorRate
         expr: |
           (
@@ -101,6 +125,17 @@ groups:
           summary: 诊断队列没有可用 Worker
           description: critical 或 default 队列连续 2 分钟没有消费者。
 
+      - alert: DiagnosisExpiredLeases
+        expr: oncall_diagnosis_expired_leases > 0
+        for: 2m
+        labels:
+          oncall_route: operations
+          severity: warning
+          service: ai-oncall-agent
+        annotations:
+          summary: 诊断执行租约过期
+          description: 连续两分钟存在租约过期的诊断，请检查 Outbox Publisher 和数据库连接。
+
       - alert: DiagnosisOutboxStalled
         expr: oncall_outbox_oldest_pending_seconds > 60
         for: 2m
@@ -122,6 +157,19 @@ groups:
         annotations:
           summary: 队列可观测采集失败
           description: 应用无法通过 RabbitMQ 管理 API 完成认证并读取队列状态。
+
+  - name: ai-oncall-agent-public-data
+    rules:
+      - alert: PublicDataSourceDegraded
+        expr: oncall_public_data_sources_up < 2
+        for: 15m
+        labels:
+          oncall_route: operations
+          severity: warning
+          service: ai-oncall-agent
+        annotations:
+          summary: 公开数据源检测降级
+          description: 已登记的公开状态源未全部成功检查。请查看 /api/public-data/status，区分源中断、协议变化和网络策略问题。公开数据不能单独授权生产根因结论。
 
   - name: ai-oncall-agent-e2e
     rules:

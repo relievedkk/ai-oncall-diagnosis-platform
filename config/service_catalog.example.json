@@ -1,0 +1,42 @@
+{
+  "services": {
+    "checkout": {
+      "display_name": "结算网关",
+      "aliases": ["checkout-api"],
+      "owner": "交易平台",
+      "prometheus_job": "checkout",
+      "slo": {
+        "target_percent": 99.0, "deadline_seconds": 180, "minimum_samples": 20,
+        "availability": {"counter": "http_requests_total", "status_label": "status", "target_percent": 99.9}
+      },
+      "alert_rules": ["CheckoutHighP95"],
+      "depends_on": ["orders", "payments"],
+      "metrics": {
+        "request_rate": "sum(rate(http_requests_total{job=\"checkout\"}[5m]))",
+        "latency_p95": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"checkout\"}[5m])))"
+      },
+      "cls": {"region": "ap-guangzhou", "topic_id": "replace-with-checkout-topic"},
+      "runbook": ["核对流量变化和上次发布时间。", "按实例排查上游超时与下游请求延迟，保留异常时间范围。"]
+    },
+    "orders": {
+      "display_name": "订单服务",
+      "owner": "交易平台",
+      "prometheus_job": "orders",
+      "components": ["PostgreSQL"],
+      "alert_rules": ["OrdersUnavailable"],
+      "metrics": {"request_rate": "sum(rate(http_requests_total{job=\"orders\"}[5m]))"},
+      "cls": {"region": "ap-guangzhou", "topic_id": "replace-with-orders-topic"},
+      "runbook": ["检查订单写入错误和数据库连接等待时间。"]
+    },
+    "payments": {
+      "display_name": "支付服务",
+      "owner": "支付平台",
+      "prometheus_job": "payments",
+      "components": ["Redis", "第三方支付网关"],
+      "alert_rules": ["PaymentsUnavailable"],
+      "metrics": {"request_rate": "sum(rate(http_requests_total{job=\"payments\"}[5m]))"},
+      "cls": {"region": "ap-guangzhou", "topic_id": "replace-with-payments-topic"},
+      "runbook": ["核对短时失败分布及支付通道状态，避免重复扣款。"]
+    }
+  }
+}

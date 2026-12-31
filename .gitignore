@@ -69,6 +69,7 @@ Thumbs.db
 
 # Pytest
 .pytest_cache/
+.pytest-temp/
 .pytest-*/
 .coverage
 htmlcov/
@@ -87,6 +88,8 @@ dmypy.json
 # Isolated feature worktrees
 .worktrees/
 .runtime/
+/config/organization.json
+/config/business_sources.json
 
 
 # Local test artifacts and execution notes

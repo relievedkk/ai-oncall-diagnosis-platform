@@ -12,6 +12,9 @@ import pytest
 def test_startup_reports_success_only_after_health_check(tmp_path, health_failures):
     root = Path.cwd()
     shutil.copy(root / "start-windows.bat", tmp_path / "start-windows.bat")
+    shutil.copytree(
+        root / "oncall_ops", tmp_path / "oncall_ops", ignore=shutil.ignore_patterns("__pycache__")
+    )
     app = tmp_path / "app"
     app.mkdir()
     shutil.copy(root / "app/local_env.py", app / "local_env.py")
@@ -66,6 +69,7 @@ def test_startup_reports_success_only_after_health_check(tmp_path, health_failur
     )
     env = {
         **os.environ,
+        "CLS_LOG_SPOOL_ENABLED": "false",
         "PATH": str(stubs)
         + os.pathsep
         + str(Path(sys.executable).parent)

@@ -1,0 +1,20 @@
+{
+  "receiver": "business-staging-commerce",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "environment": "staging",
+        "oncall_route": "diagnosis",
+        "service": "checkout",
+        "job": "checkout",
+        "alertname": "CheckoutHighP95",
+        "severity": "warning",
+        "instance": "checkout-example"
+      },
+      "fingerprint": "f0d73234a0b2cc28",
+      "startsAt": "2026-01-01T00:00:00Z"
+    }
+  ]
+}

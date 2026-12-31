@@ -30,7 +30,7 @@ def test_unknown_remediation_adapter_fails_startup_validation(
         validate_security_configuration()
 
 
-def test_dry_run_adapter_is_the_only_supported_runtime_adapter(
+def test_dry_run_adapter_requires_no_control_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _valid_base_configuration(monkeypatch)

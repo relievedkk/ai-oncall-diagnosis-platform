@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     tool_result_max_bytes: int = Field(default=16384, ge=1024, le=65536)
     diagnosis_max_model_calls: int = Field(default=24, ge=1, le=100)
     diagnosis_max_model_input_bytes: int = Field(default=262144, ge=4096, le=4194304)
+    diagnosis_input_cny_per_million: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
+    diagnosis_output_cny_per_million: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
     chat_max_concurrent: int = Field(default=4, ge=1, le=100)
     chat_max_waiting: int = Field(default=16, ge=0, le=1000)
     chat_queue_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
@@ -65,18 +67,25 @@ class Settings(BaseSettings):
     celery_dead_letter_queue: str = "diagnosis.dead-letter"
     celery_task_soft_time_limit: int = 1740
     celery_task_time_limit: int = 1800
-    celery_task_max_retries: int = 5
+    celery_task_max_retries: int = Field(default=5, ge=0)
     diagnosis_lease_seconds: int = 90
     diagnosis_heartbeat_seconds: int = 30
+    diagnosis_recovery_interval_seconds: int = Field(default=15, ge=1, le=3600)
+    diagnosis_recovery_batch_size: int = Field(default=20, ge=1, le=100)
+    diagnosis_delivery_max_retries: int = Field(default=12, ge=1, le=100)
+    # Legacy Celery countdowns can be up to 300 seconds.
+    diagnosis_retry_stale_seconds: int = Field(default=360, gt=300, le=86400)
     outbox_poll_interval_seconds: float = 1.0
     rabbitmq_management_url: str = "http://127.0.0.1:15672"
     rabbitmq_default_user: str = "oncall"
     rabbitmq_default_pass: str = ""
     queue_observer_interval_seconds: float = 15.0
 
-    # Production remediation Harness. This release supports Dry Run only.
+    # The control credential is mounted only on the isolated remediation worker.
     remediation_mode: str = "dry_run"
     remediation_adapter: str = "dry_run"
+    remediation_control_origin: str = ""
+    remediation_control_token_file: str = ""
     celery_remediation_queue: str = "remediation.control"
     remediation_approval_expiry_seconds: int = Field(default=900, ge=1, le=86400)
     remediation_default_cooldown_seconds: int = Field(default=900, ge=0, le=86400)
@@ -128,6 +137,13 @@ class Settings(BaseSettings):
     # Alertmanager / service catalog
     alertmanager_webhook_token: str = ""
     service_catalog_path: str = "config/service_catalog.json"
+    business_sources_path: str = ""
+    public_sources_path: str = "config/public_sources.json"
+    public_data_monitor_enabled: bool = True
+    public_data_monitor_interval_seconds: int = Field(default=900, ge=60, le=86400)
+    public_data_request_timeout_seconds: float = Field(default=20.0, gt=1, le=120)
+    public_data_max_bytes: int = Field(default=2 * 1024 * 1024, ge=65536, le=16 * 1024 * 1024)
+    diagnosis_abstain_threshold: float = Field(default=0.62, ge=0.0, le=1.0)
     cls_log_spool_enabled: bool = False
     log_service_name: str = "ai-oncall-agent"
 
@@ -160,6 +176,18 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     login_max_failures: int = 5
     login_lock_minutes: int = 15
+    # Read-only organization directory and opt-in OIDC. Never derive URLs from an HTTP request.
+    team_isolation_enabled: bool = False
+    organization_path: str = "config/organization.json"
+    oidc_enabled: bool = False
+    oidc_issuer: str = ""
+    oidc_authorize_url: str = ""
+    oidc_token_url: str = ""
+    oidc_jwks_url: str = ""
+    oidc_redirect_uri: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str = Field(default="", repr=False)
+    oidc_flow_secret: str = Field(default="", repr=False)
     # 允许索引的根目录（逗号分隔），index_directory 仅允许访问这些目录的子树
     allowed_index_roots: str = "uploads,aiops-docs"
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from app.core.single_pass import REVISION, canonical
 from app.evaluation.single_pass_attribution import attribute_failure, write_attribution_report
+from app.evaluation.single_pass_events import WindowClassifications
 from app.evaluation.single_pass_hypotheses import collect_evidence, rank_hypotheses
 from app.evaluation.single_pass_packet import build_packet
 from app.evaluation.single_pass_storage import atomic_json_write
@@ -43,7 +44,12 @@ def source_snapshot(root=None):
 
 
 def _freeze(view, *, perturb=True, telemetry_profile=None):
-    evidence = collect_evidence(view, telemetry_profile=telemetry_profile)
+    # Parsing may be reused across the five windows of this case only.
+    # Every window still performs its own visibility, service and time checks.
+    cache = WindowClassifications() if perturb else None
+    evidence = collect_evidence(
+        view, telemetry_profile=telemetry_profile, log_classifications=cache
+    )
     hypotheses = rank_hypotheses(evidence)
     selected = [h.model_dump() for h in hypotheses]
     # All services' permissions are frozen without labels; bounded top5 recall is scored separately.
@@ -76,7 +82,10 @@ def _freeze(view, *, perturb=True, telemetry_profile=None):
         for shift in (-60, -30, 30, 60):
             try:
                 perturbed = collect_evidence(
-                    view, incident=view.incident + shift, telemetry_profile=telemetry_profile
+                    view,
+                    incident=view.incident + shift,
+                    telemetry_profile=telemetry_profile,
+                    log_classifications=cache,
                 )
                 candidates = rank_hypotheses(perturbed)
                 perturbations.append(

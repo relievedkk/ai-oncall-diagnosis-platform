@@ -1,4 +1,4 @@
-"""Small durable-file helpers shared by standalone operational commands."""
+"""Project paths and durable files shared by standalone operational commands."""
 
 import json
 import os
@@ -6,6 +6,11 @@ import re
 import tempfile
 import time
 from pathlib import Path
+
+
+def virtualenv_python(root: Path) -> Path:
+    """Select the platform entry point without following it out of the venv."""
+    return root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def atomic_json(path: Path, data: dict) -> None:

@@ -2,6 +2,83 @@ rule_files:
   - alerts.yml
 evaluation_interval: 1m
 tests:
+  # Across replicas the error rate is 2%. Successful probes cannot dilute it.
+  - interval: 1m
+    input_series:
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",instance="a",status="200"}'
+        values: '0+98x60'
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",instance="b",status="503"}'
+        values: '0+2x60'
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/live",instance="a",status="200"}'
+        values: '0+800x60'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PlatformAPIHighErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: PlatformAPIHighErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              oncall_route: operations
+              severity: critical
+              service: ai-oncall-agent
+            exp_annotations:
+              summary: 平台 API 可用性错误预算消耗过快
+              description: 以 99.9% 可用性为目标，最近 5 分钟及 1 小时 API 的 5xx 比例均超过 1.44%，已持续 2 分钟。请检查各副本、依赖和最近发布。
+      - eval_time: 1h
+        alertname: HighHTTPErrorRate
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",status="503"}'
+        values: '0+1x60'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: PlatformAPIHighErrorBudgetBurn
+        exp_alerts: []
+  # The last five minutes are bad, but the hour is still below threshold.
+  - interval: 1m
+    input_series:
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",status="200"}'
+        values: '0+100x60'
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",status="500"}'
+        values: '0+0x55 5+5x4'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: PlatformAPIHighErrorBudgetBurn
+        exp_alerts: []
+  # The hour is bad, but the short window has recovered.
+  - interval: 1m
+    input_series:
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",status="200"}'
+        values: '0+100x60'
+      - series: 'oncall_http_requests_total{job="ai-oncall-agent",route="/api/chat",status="500"}'
+        values: '0+5x50 250+0x9'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: PlatformAPIHighErrorBudgetBurn
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'oncall_diagnosis_expired_leases'
+        values: '1 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DiagnosisExpiredLeases
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: DiagnosisExpiredLeases
+        exp_alerts:
+          - exp_labels:
+              oncall_route: operations
+              severity: warning
+              service: ai-oncall-agent
+            exp_annotations:
+              summary: 诊断执行租约过期
+              description: 连续两分钟存在租约过期的诊断，请检查 Outbox Publisher 和数据库连接。
+      - eval_time: 3m
+        alertname: DiagnosisExpiredLeases
+        exp_alerts: []
   - interval: 1m
     input_series:
       - series: 'oncall_rabbitmq_queue_messages{queue="diagnosis.critical",state="ready"}'

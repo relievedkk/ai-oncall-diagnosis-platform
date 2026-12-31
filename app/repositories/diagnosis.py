@@ -13,10 +13,13 @@ from typing import Any, Literal, Protocol
 from uuid import uuid4
 
 from sqlalchemy import func, or_, select, text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import load_only, selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.config import config
+from app.core.data_safety import redact_sensitive
+from app.core.operation_trace import finish_attempt, start_attempt
 from app.db.models import (
     DiagnosisEvidence,
     DiagnosisJob,
@@ -25,12 +28,16 @@ from app.db.models import (
     OutboxEvent,
 )
 from app.db.session import database_manager
-from app.models.alerts import AlertmanagerAlert, canonical_alert_timestamp
+from app.models.alerts import AlertmanagerAlert, alert_event_key, canonical_alert_timestamp
+from app.repositories import pending_resolution as pending
 
 ClaimResult = Literal["claimed", "completed", "busy", "missing", "dead_lettered"]
 DIAGNOSIS_TASK_NAME = "app.tasks.diagnosis.run_diagnosis"
+DEAD_LETTER_TASK_NAME = "app.tasks.diagnosis.dead_letter"
+_TERMINAL_STATES = {"completed", "failed", "interrupted", "dead_lettered"}
 _SUMMARY_FIELDS = (
     "diagnosis_id", "trigger", "status", "alert_status", "service", "alert_name",
+    "ingest_source", "ingest_environment", "ingest_revision",
     "severity", "attempt_count", "model_calls", "model_input_bytes", "created_at",
     "updated_at", "started_at", "completed_at", "resolved_at", "dead_lettered_at",
 )
@@ -48,6 +55,9 @@ def _summary(job: Any) -> dict[str, Any]:
 
 
 def _same_alert_period(job: dict[str, Any], values: dict[str, Any]) -> bool:
+    if job.get("ingest_source") or values.get("ingest_source"):
+        # Scoped jobs have canonical, source-bound event keys from day one.
+        return False
     if job.get("trigger") != "alertmanager" or values.get("trigger") != "alertmanager":
         return False
     payload = values.get("alert", {})
@@ -58,8 +68,62 @@ def _same_alert_period(job: dict[str, Any], values: dict[str, Any]) -> bool:
         return False
 
 
+def _resolution_key(alert: AlertmanagerAlert, source: str | None, event_key: str | None) -> str:
+    if alert.status != "resolved" or not alert.ends_at:
+        raise ValueError("Expected a recovery time")
+    if not source:
+        return alert_event_key(alert)
+    if not event_key:
+        raise ValueError("Expected a source-bound period key")
+    return event_key
+
+
+async def _find_period(session, key, source, alert: AlertmanagerAlert | None) -> str | None:
+    """Prefer the unique canonical key. Inspect labels only for historical spellings."""
+    period = await session.scalar(
+        select(DiagnosisJob.diagnosis_id).where(
+            DiagnosisJob.event_key == key,
+            DiagnosisJob.ingest_source == source,
+            DiagnosisJob.trigger == "alertmanager",
+        )
+    )
+    if period is not None or source or alert is None:
+        return period
+    statement = (
+        select(DiagnosisJob)
+        .where(DiagnosisJob.trigger == "alertmanager", DiagnosisJob.ingest_source.is_(None))
+        .options(
+            load_only(
+                DiagnosisJob.diagnosis_id, DiagnosisJob.fingerprint, DiagnosisJob.alert_payload
+            )
+        )
+    )
+    if alert.fingerprint:
+        statement = statement.where(DiagnosisJob.fingerprint == alert.fingerprint)
+    else:
+        statement = statement.where(
+            or_(DiagnosisJob.fingerprint.is_(None), DiagnosisJob.fingerprint == "")
+        )
+        for field, value in alert.labels.items():
+            statement = statement.where(
+                DiagnosisJob.alert_payload["labels"][field].as_string() == value
+            )
+    candidates = await session.stream_scalars(statement.execution_options(yield_per=100))
+    try:
+        async for candidate in candidates:
+            if _matches_alert(_job_identity(candidate), alert):
+                return candidate.diagnosis_id
+    finally:
+        await candidates.close()
+    return None
+
+
 class DiagnosisLeaseLostError(RuntimeError):
     """The caller no longer owns this diagnosis execution."""
+
+
+class DiagnosisClaimUnavailableError(RuntimeError):
+    """Database failure before the worker knows it has an execution lease."""
 
 
 class CheckpointConfigurationError(RuntimeError):
@@ -74,13 +138,58 @@ def _assert_execution_owner(job: Any, execution_token: str | None) -> None:
     if (
         job is None
         or value("execution_token") != execution_token
-        or (value("status") == "running" and (lease is None or lease <= utc_now()))
+        or value("status") != "running"
+        or lease is None or lease <= utc_now()
     ):
         raise DiagnosisLeaseLostError("diagnosis execution lease was lost")
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _redelivery(job, values):
+    if values.get("trigger") != "alertmanager":
+        return False
+    now = utc_now()
+    memory = isinstance(job, dict)
+    read = job.get if memory else lambda key: getattr(job, key)
+    changes = {"notification_count": (read("notification_count") or 1) + 1,
+               "last_notified_at": now.isoformat() if memory else now}
+    severity = (values.get("severity") or "").lower()
+    escalate = severity == "critical" and (read("severity") or "").lower() != severity
+    if severity == "critical" or (severity not in {"info", "warning"} and
+                                  (read("severity") or "").lower() in {"info", "warning"}):
+        changes["severity"] = severity or "unknown"
+    if memory:
+        job.update(changes)
+    else:
+        for name, value in changes.items():
+            setattr(job, name, value)
+        # A notification must not renew stale retry/worker timestamps through onupdate.
+        flag_modified(job, "updated_at")
+    return escalate
+
+
+async def _record_redelivery(session, existing, values):
+    if _redelivery(existing, values):
+        await session.execute(update(OutboxEvent).where(
+            OutboxEvent.diagnosis_id == existing.diagnosis_id,
+            OutboxEvent.task_name == DIAGNOSIS_TASK_NAME,
+            OutboxEvent.status == "pending",
+        ).values(queue_name=config.celery_critical_queue))
+
+
+def _accumulate_usage(job, usage):
+    """Apply one attempt's observed usage inside the same fenced completion write."""
+    if not usage or not usage.calls_with_usage:
+        return {}
+    read = job.get if isinstance(job, dict) else lambda key: getattr(job, key)
+    return {
+        "metered_calls": (read("metered_calls") or 0) + usage.calls_with_usage,
+        "input_tokens": (read("input_tokens") or 0) + usage.input_tokens,
+        "output_tokens": (read("output_tokens") or 0) + usage.output_tokens,
+    }
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -97,6 +206,58 @@ def _parse_datetime(value: str | datetime | None) -> datetime | None:
 
 def _json_safe(value: Any) -> Any:
     return json.loads(json.dumps(value, ensure_ascii=False, default=str))
+
+
+def _failed_attempt(
+    diagnosis_id: str, severity: str | None, attempt_count: int, error: str, now: datetime,
+    *, recovering: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Plan one atomic job update and message. A delivery does not reset the budget."""
+    error = redact_sensitive(error)[:2048]
+    changes: dict[str, Any] = {"error": error, "updated_at": now, "completed_at": None}
+    # Revoke both ownership fields for every outcome, including a delayed retry.
+    changes.update(execution_token=None, lease_expires_at=None)
+    if attempt_count > config.celery_task_max_retries:
+        changes.update(status="dead_lettered", dead_lettered_at=now, completed_at=now)
+        return changes, {
+            "event_type": "diagnosis.dead_lettered",
+            "task_name": DEAD_LETTER_TASK_NAME,
+            "queue_name": config.celery_dead_letter_queue,
+            "available_at": now,
+            "payload": {
+                "diagnosis_id": diagnosis_id, "error": error, "retries": attempt_count - 1,
+                "failed_at": now.isoformat(),
+            },
+        }
+    # A recovery already waited for a lease or a legacy countdown to expire.
+    delay = 0 if recovering else min(300, 10 * 2 ** min(5, max(0, attempt_count - 1)))
+    changes["status"] = "queued" if recovering else "retrying"
+    return changes, {
+        "event_type": "diagnosis.recovered" if recovering else "diagnosis.retry",
+        "task_name": DIAGNOSIS_TASK_NAME,
+        "queue_name": (config.celery_critical_queue if (severity or "").lower() == "critical"
+                       else config.celery_default_queue),
+        "available_at": now + timedelta(seconds=delay),
+        "payload": {"diagnosis_id": diagnosis_id, "attempt": attempt_count},
+    }
+
+
+def _recovery_error(status: str, error: str | None) -> str:
+    if status == "running":
+        return "diagnosis execution lease expired"
+    return error or "diagnosis retry was not delivered"
+
+
+def retry_delivery_id(diagnosis_id: str, attempt: int) -> str:
+    return f"{diagnosis_id}:after:{attempt}"
+
+
+def _stale_delivery(diagnosis_id: str, task_id: str, status: str, attempts: int) -> bool:
+    # Only the publisher's wire IDs carry a generation. Jobs already delivered
+    # by the previous version can still enter through the legacy recovery path.
+    if task_id.startswith(f"{diagnosis_id}:after:"):
+        return task_id != retry_delivery_id(diagnosis_id, attempts)
+    return task_id == diagnosis_id and status == "retrying" and attempts > 0
 
 
 def _event_report(event: dict[str, Any]) -> str:
@@ -134,6 +295,8 @@ class DiagnosisRepository(Protocol):
 
     async def prepare_retry(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None: ...
 
+    async def recover_stalled(self, limit: int = 20) -> int: ...
+
     async def mark_dead_lettered(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None: ...
 
     async def update_job(self, diagnosis_id: str, *, execution_token: str | None = None, **values: Any) -> None: ...
@@ -142,7 +305,8 @@ class DiagnosisRepository(Protocol):
 
     async def skip_remaining_steps(self, diagnosis_id: str, reason: str, *, execution_token: str | None = None) -> None: ...
 
-    async def mark_resolved(self, alert: AlertmanagerAlert) -> None: ...
+    async def mark_resolved(self, alert: AlertmanagerAlert, *, source: str | None = None,
+                            event_key: str | None = None) -> None: ...
 
     async def mark_incomplete_as_interrupted(self) -> int: ...
 
@@ -150,9 +314,9 @@ class DiagnosisRepository(Protocol):
 
     async def claim_outbox(self, publisher_id: str, limit: int = 20) -> list[dict[str, Any]]: ...
 
-    async def mark_outbox_published(self, event_id: int) -> None: ...
+    async def mark_outbox_published(self, event_id: int, *, claim=None) -> bool: ...
 
-    async def mark_outbox_failed(self, event_id: int, error: str) -> None: ...
+    async def mark_outbox_failed(self, event_id: int, error: str, *, claim=None) -> bool: ...
 
     async def get_job(self, diagnosis_id: str) -> dict[str, Any] | None: ...
 
@@ -172,6 +336,7 @@ class InMemoryDiagnosisRepository:
     def __init__(self) -> None:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._event_index: dict[str, str] = {}
+        self._early: dict[str, tuple[str, datetime]] = {}
         self._outbox: dict[int, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._evidence_id = 0
@@ -191,6 +356,11 @@ class InMemoryDiagnosisRepository:
     def _new_job(self, values: dict[str, Any]) -> dict[str, Any]:
         now = utc_now().isoformat()
         unclaimed_identity = None
+        resolution = None
+        if values.get("trigger") == "alertmanager":
+            early = self._early.pop(pending.cycle_digest(values["event_key"]), None)
+            if early and early[1] > utc_now():
+                resolution = early[0]
         return {
             **copy.deepcopy(values),
             "events": [],
@@ -202,6 +372,7 @@ class InMemoryDiagnosisRepository:
             "execution_token": unclaimed_identity,
             "worker_name": None,
             "attempt_count": 0,
+            "notification_count": 1,
             "model_calls": 0,
             "model_input_bytes": 0,
             "heartbeat_at": None,
@@ -211,10 +382,11 @@ class InMemoryDiagnosisRepository:
             "started_at": None,
             "completed_at": None,
             "dead_lettered_at": None,
-            "resolved_at": None,
+            "resolved_at": resolution,
+            **({"alert_status": "resolved"} if resolution else {}),
         }
 
-    def _enqueue(self, diagnosis_id: str, queue_name: str) -> None:
+    def _enqueue(self, diagnosis_id: str, queue_name: str, **overrides: Any) -> None:
         self._outbox_id += 1
         now = utc_now().isoformat()
         self._outbox[self._outbox_id] = {
@@ -233,15 +405,24 @@ class InMemoryDiagnosisRepository:
             "last_error": None,
             "created_at": now,
             "updated_at": now,
+            **overrides,
         }
+
+    def _record_redelivery(self, job_id, values):
+        if _redelivery(self._jobs[job_id], values):
+            for event in self._outbox.values():
+                if (event["diagnosis_id"] == job_id and event["status"] == "pending"
+                        and event["task_name"] == DIAGNOSIS_TASK_NAME):
+                    event["queue_name"] = config.celery_critical_queue
 
     async def create_or_get_job(self, values: dict[str, Any]) -> tuple[dict[str, Any], bool]:
         async with self._lock:
             existing_id = self._event_index.get(values["event_key"])
-            if not existing_id:
+            if not existing_id and not values.get("ingest_source"):
                 existing_id = next((key for key, job in self._jobs.items()
                                     if _same_alert_period(job, values)), None)
             if existing_id:
+                self._record_redelivery(existing_id, values)
                 return copy.deepcopy(self._jobs[existing_id]), False
             job = self._new_job(values)
             self._jobs[job["diagnosis_id"]] = job
@@ -253,10 +434,11 @@ class InMemoryDiagnosisRepository:
     ) -> tuple[dict[str, Any], bool]:
         async with self._lock:
             existing_id = self._event_index.get(values["event_key"])
-            if not existing_id:
+            if not existing_id and not values.get("ingest_source"):
                 existing_id = next((key for key, job in self._jobs.items()
                                     if _same_alert_period(job, values)), None)
             if existing_id:
+                self._record_redelivery(existing_id, values)
                 return copy.deepcopy(self._jobs[existing_id]), False
             job = self._new_job(values)
             self._jobs[job["diagnosis_id"]] = job
@@ -280,8 +462,12 @@ class InMemoryDiagnosisRepository:
             job = self._jobs.get(diagnosis_id)
             if not job or job["status"] != "interrupted":
                 return False
+            if job["attempt_count"] > config.celery_task_max_retries:
+                self._settle_attempt(job, job.get("error") or "diagnosis interrupted", utc_now())
+                return False
             job.update(
                 status="queued",
+                execution_token=None,
                 error=None,
                 completed_at=None,
                 lease_expires_at=None,
@@ -302,8 +488,14 @@ class InMemoryDiagnosisRepository:
                 return "dead_lettered"
             if job["status"] == "completed":
                 return "completed"
+            if _stale_delivery(diagnosis_id, celery_task_id, job["status"], job["attempt_count"]):
+                return "busy"
             lease = _parse_datetime(job.get("lease_expires_at"))
             if job["status"] == "running" and lease and lease > utc_now():
+                return "busy"
+            if (job["status"] in {"running", "retrying", "interrupted"}
+                    and job["attempt_count"] > config.celery_task_max_retries):
+                # Late redelivery must not bypass recovery's dead-letter decision.
                 return "busy"
             if job["status"] not in {"queued", "retrying", "interrupted", "running"}:
                 return "busy"
@@ -324,6 +516,7 @@ class InMemoryDiagnosisRepository:
                 updated_at=now.isoformat(),
             )
             job['diagnosis_result'] = None
+            job["execution_history"] = start_attempt(job.get("execution_history"), job["attempt_count"], now)
             return "claimed"
 
     async def heartbeat(self, diagnosis_id: str, celery_task_id: str, *, execution_token: str | None = None) -> bool:
@@ -343,15 +536,57 @@ class InMemoryDiagnosisRepository:
             job["updated_at"] = now.isoformat()
             return True
 
-    async def prepare_retry(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
-        await self.update_job(
-            diagnosis_id,
-            execution_token=execution_token,
-            status="retrying",
-            error=error,
-            completed_at=None,
-            lease_expires_at=None,
+    def _settle_attempt(
+        self, job: dict[str, Any], error: str, now: datetime, *, recovering: bool = False
+    ) -> None:
+        changes, event = _failed_attempt(
+            job["diagnosis_id"], job.get("severity"), job["attempt_count"], error, now,
+            recovering=recovering,
         )
+        job["execution_history"] = finish_attempt(job.get("execution_history"), "lease_lost" if recovering else changes["status"], now)
+        job.update(_json_safe(changes))
+        self._enqueue(job["diagnosis_id"], **_json_safe(event))
+
+    async def prepare_retry(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
+        async with self._lock:
+            job = self._jobs.get(diagnosis_id)
+            _assert_execution_owner(job, execution_token)
+            if job and job["status"] in {"running", "queued"}:
+                self._settle_attempt(job, error, utc_now())
+
+    async def recover_stalled(self, limit: int = 20) -> int:
+        _validate_page(limit)
+        async with self._lock:
+            now = utc_now()
+            stale_keys = islice((k for k, (_, expires) in self._early.items() if expires <= now),
+                                pending.CLEANUP_LIMIT)
+            for key in list(stale_keys):
+                del self._early[key]
+            cutoff = now - timedelta(seconds=config.diagnosis_retry_stale_seconds)
+            recovered = 0
+            for job in self._jobs.values():
+                lease = _parse_datetime(job.get("lease_expires_at"))
+                expired = job["status"] == "running" and (lease is None or lease <= now)
+                stale = job["status"] == "retrying" and _parse_datetime(job["updated_at"]) <= cutoff
+                if not expired and not stale:
+                    continue
+                if any(
+                    event["diagnosis_id"] == job["diagnosis_id"]
+                    and event["task_name"] == DIAGNOSIS_TASK_NAME
+                    and (event["status"] in {"pending", "publishing"} or (
+                        event["event_type"] == "diagnosis.retry"
+                        and event["payload"].get("attempt") == job["attempt_count"]
+                    ))
+                    for event in self._outbox.values()
+                ):
+                    continue
+                self._settle_attempt(
+                    job, _recovery_error(job["status"], job.get("error")), now, recovering=True
+                )
+                recovered += 1
+                if recovered == limit:
+                    break
+            return recovered
 
     async def mark_dead_lettered(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
         await self.update_job(
@@ -373,9 +608,15 @@ class InMemoryDiagnosisRepository:
             status = values.get("status")
             if status == "running" and not job.get("started_at"):
                 job["started_at"] = now
-            if status in {"completed", "failed", "interrupted", "dead_lettered"}:
+            if status in _TERMINAL_STATES:
                 job["completed_at"] = now
+                job["execution_history"] = finish_attempt(job.get("execution_history"), status, _parse_datetime(now), values.get("usage"))
                 job["lease_expires_at"] = None
+                if status != "completed":  # Successful execution ID remains an audit link.
+                    job["execution_token"] = None
+            if not status and values.get("usage") and job.get("execution_history"):
+                job["execution_history"][-1]["models"] = list(getattr(values["usage"], "model_spans", []))[:100]
+            job.update(_accumulate_usage(job, values.pop("usage", None)))
             job.update(copy.deepcopy(values))
             job["updated_at"] = now
 
@@ -489,14 +730,26 @@ class InMemoryDiagnosisRepository:
                     step["completed_at"] = now
             job["updated_at"] = now
 
-    async def mark_resolved(self, alert: AlertmanagerAlert) -> None:
+    async def mark_resolved(self, alert: AlertmanagerAlert, *, source: str | None = None,
+                            event_key: str | None = None) -> None:
+        key = _resolution_key(alert, source, event_key)
         async with self._lock:
+            matched = False
             for job in self._jobs.values():
-                if job.get("alert_status") != "firing" or not _matches_alert(job, alert):
+                if job.get("ingest_source") != source or (source and job["event_key"] != key):
                     continue
-                job["alert_status"] = "resolved"
-                job["resolved_at"] = alert.ends_at or utc_now().isoformat()
-                job["updated_at"] = utc_now().isoformat()
+                if job.get("trigger") != "alertmanager" or not _matches_alert(job, alert):
+                    continue
+                matched = True
+                if job.get("alert_status") == "firing":
+                    job["alert_status"] = "resolved"
+                    job["resolved_at"] = alert.ends_at
+                    job["updated_at"] = utc_now().isoformat()
+            if not matched:
+                digest = pending.cycle_digest(key)
+                now = utc_now()
+                if digest not in self._early or self._early[digest][1] <= now:
+                    self._early[digest] = (alert.ends_at, now + pending.RETENTION)
 
     async def mark_incomplete_as_interrupted(self) -> int:
         async with self._lock:
@@ -507,13 +760,15 @@ class InMemoryDiagnosisRepository:
                     job["error"] = "application restarted before diagnosis completed"
                     job["completed_at"] = utc_now().isoformat()
                     job["lease_expires_at"] = None
+                    job["execution_token"] = None
                     job["updated_at"] = utc_now().isoformat()
                     count += 1
             return count
 
     async def reset_interrupted(self, diagnosis_id: str) -> None:
         await self.update_job(
-            diagnosis_id, status="queued", error=None, started_at=None, completed_at=None
+            diagnosis_id, status="queued", error=None, started_at=None, completed_at=None,
+            execution_token=None,
         )
 
     async def claim_outbox(self, publisher_id: str, limit: int = 20) -> list[dict[str, Any]]:
@@ -523,7 +778,9 @@ class InMemoryDiagnosisRepository:
             for event in self._outbox.values():
                 if len(claimed) >= limit:
                     break
-                if event["status"] != "pending":
+                if event["status"] != "pending" and not (
+                    event["status"] == "publishing" and _parse_datetime(event["locked_at"]) < now - timedelta(minutes=5)
+                ):
                     continue
                 if _parse_datetime(event["available_at"]) > now:
                     continue
@@ -537,15 +794,20 @@ class InMemoryDiagnosisRepository:
                 claimed.append(copy.deepcopy(event))
             return claimed
 
-    async def mark_outbox_published(self, event_id: int) -> None:
+    async def mark_outbox_published(self, event_id: int, *, claim=None) -> bool:
         async with self._lock:
             event = self._outbox[event_id]
+            if event["status"] != "publishing" or (claim and claim != (event["locked_by"], event["attempts"])):
+                return False
             now = utc_now().isoformat()
-            event.update(status="published", published_at=now, updated_at=now, last_error=None)
+            event.update(status="published", published_at=now, updated_at=now, last_error=None, locked_by=None, locked_at=None)
+            return True
 
-    async def mark_outbox_failed(self, event_id: int, error: str) -> None:
+    async def mark_outbox_failed(self, event_id: int, error: str, *, claim=None) -> bool:
         async with self._lock:
             event = self._outbox[event_id]
+            if event["status"] != "publishing" or (claim and claim != (event["locked_by"], event["attempts"])):
+                return False
             delay = min(300, 2 ** min(event["attempts"], 8))
             now = utc_now()
             event.update(
@@ -556,6 +818,7 @@ class InMemoryDiagnosisRepository:
                 last_error=error,
                 updated_at=now.isoformat(),
             )
+            return True
 
     async def get_job(self, diagnosis_id: str) -> dict[str, Any] | None:
         async with self._lock:
@@ -590,8 +853,10 @@ class InMemoryDiagnosisRepository:
                 return None
             # Copy only the requested page, never the accumulated transcript.
             pending = list(islice((item for item in job["evidence"] if item["id"] > after_id), limit + 1))
-            return {**_summary(job), "error": job.get("error"), "report": job.get("report", ""),
-                    'diagnosis_result': copy.deepcopy(job.get('diagnosis_result')),
+            terminal = job["status"] in _TERMINAL_STATES
+            return {**_summary(job), "error": job.get("error"),
+                    "report": job.get("report", "") if terminal else "",
+                    "diagnosis_result": copy.deepcopy(job.get("diagnosis_result")) if terminal else None,
                     "evidence": copy.deepcopy(pending[:limit]), "has_more": len(pending) > limit}
 
     async def list_jobs(self, *, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
@@ -603,9 +868,13 @@ class InMemoryDiagnosisRepository:
     async def get_operational_metrics(self) -> dict[str, Any]:
         async with self._lock:
             job_counts: dict[str, int] = {}
+            expired_leases = 0
+            now = utc_now()
             for job in self._jobs.values():
                 status = str(job["status"])
                 job_counts[status] = job_counts.get(status, 0) + 1
+                if status == "running" and (_parse_datetime(job["lease_expires_at"]) or now) <= now:
+                    expired_leases += 1
             outbox_counts: dict[str, int] = {}
             pending_times: list[datetime] = []
             waiting_times = [_parse_datetime(job["created_at"]) for job in self._jobs.values()
@@ -619,7 +888,9 @@ class InMemoryDiagnosisRepository:
             for event in self._outbox.values():
                 status = str(event["status"])
                 outbox_counts[status] = outbox_counts.get(status, 0) + 1
-                if status in {"pending", "publishing"}:
+                delayed = (event["event_type"] == "diagnosis.retry" and not event["attempts"]
+                           and _parse_datetime(event["available_at"]) > now)
+                if status in {"pending", "publishing"} and not delayed:
                     created_at = _parse_datetime(event["created_at"])
                     if created_at:
                         pending_times.append(created_at)
@@ -628,6 +899,7 @@ class InMemoryDiagnosisRepository:
             oldest_age = max(0.0, (utc_now() - min(pending_times)).total_seconds())
         return {
             "job_counts": job_counts,
+            "expired_leases": expired_leases,
             "outbox_counts": outbox_counts,
             "outbox_oldest_pending_seconds": oldest_age,
             "recent_failure_count": recent_failures,
@@ -703,6 +975,9 @@ class SQLAlchemyDiagnosisRepository:
         return DiagnosisJob(
             diagnosis_id=values["diagnosis_id"],
             event_key=values["event_key"],
+            ingest_source=values.get("ingest_source"),
+            ingest_environment=values.get("ingest_environment"),
+            ingest_revision=values.get("ingest_revision"),
             fingerprint=values.get("fingerprint"),
             trigger=values.get("trigger", "alertmanager"),
             status=values.get("status", "queued"),
@@ -742,28 +1017,28 @@ class SQLAlchemyDiagnosisRepository:
             # Historical IDs included the original timestamp spelling. Match the
             # stored period before insertion rather than rewriting public IDs.
             if values.get("trigger") == "alertmanager":
-                statement = select(DiagnosisJob).where(DiagnosisJob.trigger == "alertmanager")
-                fingerprint = values.get("fingerprint")
-                if fingerprint:
-                    statement = statement.where(DiagnosisJob.fingerprint == fingerprint)
-                else:
-                    statement = statement.where(or_(DiagnosisJob.fingerprint.is_(None), DiagnosisJob.fingerprint == ""))
-                    for key, value in values.get("alert", {}).get("labels", {}).items():
-                        statement = statement.where(DiagnosisJob.alert_payload["labels"][key].as_string() == value)
-                candidates = await session.stream_scalars(statement.execution_options(yield_per=100))
-                existing_id = None
-                async for candidate in candidates:
-                    if _same_alert_period({**_job_identity(candidate), "trigger": candidate.trigger}, values):
-                        existing_id = candidate.diagnosis_id
-                        break
-                await candidates.close()
+                digest = pending.cycle_digest(job.event_key)
+                await pending.lock_cycle(session, digest)
+                try:
+                    alert = AlertmanagerAlert.model_validate(values.get("alert", {}))
+                except (TypeError, ValueError):
+                    # Direct repository callers may have incomplete historical records.
+                    alert = None
+                existing_id = await _find_period(session, job.event_key, job.ingest_source, alert)
                 if existing_id:
                     existing = await session.scalar(select(DiagnosisJob).where(
                         DiagnosisJob.diagnosis_id == existing_id
-                    ).options(selectinload(DiagnosisJob.steps), selectinload(DiagnosisJob.evidence),
+                    ).with_for_update().execution_options(populate_existing=True).options(selectinload(DiagnosisJob.steps), selectinload(DiagnosisJob.evidence),
                               selectinload(DiagnosisJob.report)))
                     if existing is not None:
-                        return _job_to_dict(existing), False
+                        await _record_redelivery(session, existing, values)
+                        result = _job_to_dict(existing)
+                        await session.commit()
+                        return result, False
+                end = await pending.consume(session, digest)
+                if end is not None:
+                    job.alert_status = "resolved"
+                    job.resolved_at = end
             session.add(job)
             if queue_name:
                 session.add(self._new_outbox(job.diagnosis_id, queue_name))
@@ -772,11 +1047,14 @@ class SQLAlchemyDiagnosisRepository:
             except IntegrityError:
                 await session.rollback()
                 existing = await session.scalar(
-                    select(DiagnosisJob).where(DiagnosisJob.event_key == values["event_key"])
+                    select(DiagnosisJob).where(DiagnosisJob.event_key == values["event_key"]).with_for_update()
                 )
                 if existing is None:
                     raise
-                loaded = await self._load_job(existing.diagnosis_id)
+                await _record_redelivery(session, existing, values)
+                existing_id = existing.diagnosis_id
+                await session.commit()
+                loaded = await self._load_job(existing_id)
                 if loaded is None:  # pragma: no cover
                     raise RuntimeError("existing diagnosis disappeared") from None
                 return loaded, False
@@ -805,7 +1083,11 @@ class SQLAlchemyDiagnosisRepository:
             job = await session.get(DiagnosisJob, diagnosis_id, with_for_update=True)
             if not job or job.status != "interrupted":
                 return False
+            if job.attempt_count > config.celery_task_max_retries:
+                self._settle_attempt(session, job, job.error or "diagnosis interrupted", utc_now())
+                return False
             job.status = "queued"
+            job.execution_token = None
             job.error = None
             job.completed_at = None
             job.lease_expires_at = None
@@ -813,11 +1095,21 @@ class SQLAlchemyDiagnosisRepository:
             session.add(self._new_outbox(diagnosis_id, queue_name))
             return True
 
+    @asynccontextmanager
+    async def _claim_transaction(self):
+        try:
+            async with self._sessions.begin() as session:
+                yield session
+        except (SQLAlchemyError, OSError) as exc:
+            # No token may have been committed. Do not classify a brief database
+            # outage as a stale worker and acknowledge the original delivery.
+            raise DiagnosisClaimUnavailableError("diagnosis claim unavailable") from exc
+
     async def claim_job(
         self, diagnosis_id: str, celery_task_id: str, worker_name: str,
         *, execution_token: str | None = None,
     ) -> ClaimResult:
-        async with self._sessions.begin() as session:
+        async with self._claim_transaction() as session:
             job = await session.get(DiagnosisJob, diagnosis_id, with_for_update=True)
             if job is None:
                 return "missing"
@@ -825,8 +1117,13 @@ class SQLAlchemyDiagnosisRepository:
                 return "dead_lettered"
             if job.status == "completed":
                 return "completed"
+            if _stale_delivery(diagnosis_id, celery_task_id, job.status, job.attempt_count):
+                return "busy"
             now = utc_now()
             if job.status == "running" and job.lease_expires_at and job.lease_expires_at > now:
+                return "busy"
+            if (job.status in {"running", "retrying", "interrupted"}
+                    and job.attempt_count > config.celery_task_max_retries):
                 return "busy"
             if job.status not in {"queued", "retrying", "interrupted", "running"}:
                 return "busy"
@@ -839,6 +1136,7 @@ class SQLAlchemyDiagnosisRepository:
                 previous_report.structured_result = None
             job.worker_name = worker_name
             job.attempt_count += 1
+            job.execution_history = start_attempt(job.execution_history, job.attempt_count, now)
             job.started_at = job.started_at or now
             job.completed_at = None
             job.heartbeat_at = now
@@ -870,15 +1168,59 @@ class SQLAlchemyDiagnosisRepository:
             )
             return bool(result.rowcount)
 
-    async def prepare_retry(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
-        await self.update_job(
-            diagnosis_id,
-            execution_token=execution_token,
-            status="retrying",
-            error=error,
-            completed_at=None,
-            lease_expires_at=None,
+    @staticmethod
+    def _settle_attempt(
+        session, job: DiagnosisJob, error: str, now: datetime, *, recovering: bool = False
+    ) -> None:
+        changes, event = _failed_attempt(
+            job.diagnosis_id, job.severity, job.attempt_count, error, now, recovering=recovering,
         )
+        job.execution_history = finish_attempt(job.execution_history, "lease_lost" if recovering else changes["status"], now)
+        for name, value in changes.items():
+            setattr(job, name, value)
+        session.add(OutboxEvent(diagnosis_id=job.diagnosis_id, status="pending", attempts=0, **event))
+
+    async def prepare_retry(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
+        async with self._sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id, with_for_update=True)
+            _assert_execution_owner(job, execution_token)
+            if job and job.status in {"running", "queued"}:
+                self._settle_attempt(session, job, error, utc_now())
+
+    async def recover_stalled(self, limit: int = 20) -> int:
+        """Fence expired workers and repair legacy retries in one bounded transaction."""
+        _validate_page(limit)
+        now = utc_now()
+        cutoff = now - timedelta(seconds=config.diagnosis_retry_stale_seconds)
+        expired = (DiagnosisJob.status == "running") & or_(
+            DiagnosisJob.lease_expires_at.is_(None), DiagnosisJob.lease_expires_at <= now
+        )
+        stale = (DiagnosisJob.status == "retrying") & (DiagnosisJob.updated_at <= cutoff)
+        # Let the publisher finish any pending delivery. A confirmed retry for
+        # this attempt may legitimately be waiting for a consumer in RabbitMQ.
+        already_covered = select(OutboxEvent.id).where(
+            OutboxEvent.diagnosis_id == DiagnosisJob.diagnosis_id,
+            OutboxEvent.task_name == DIAGNOSIS_TASK_NAME,
+            or_(
+                OutboxEvent.status.in_(("pending", "publishing")),
+                (OutboxEvent.event_type == "diagnosis.retry")
+                & (OutboxEvent.payload["attempt"].as_integer() == DiagnosisJob.attempt_count),
+            ),
+        ).exists()
+        async with self._sessions.begin() as session:
+            await pending.expire(session)
+            jobs = list(await session.scalars(
+                select(DiagnosisJob)
+                .where(or_(expired, stale), ~already_covered)
+                .order_by(DiagnosisJob.updated_at, DiagnosisJob.diagnosis_id)
+                .with_for_update(skip_locked=True)
+                .limit(limit)
+            ))
+            for job in jobs:
+                self._settle_attempt(
+                    session, job, _recovery_error(job.status, job.error), now, recovering=True
+                )
+            return len(jobs)
 
     async def mark_dead_lettered(self, diagnosis_id: str, error: str, *, execution_token: str | None = None) -> None:
         await self.update_job(
@@ -909,9 +1251,11 @@ class SQLAlchemyDiagnosisRepository:
         status = updates.get("status")
         if status == "running" and "started_at" not in updates:
             updates["started_at"] = now
-        if status in {"completed", "failed", "interrupted", "dead_lettered"}:
+        if status in _TERMINAL_STATES:
             updates.setdefault("completed_at", now)
             updates.setdefault("lease_expires_at", None)
+            if status != "completed":
+                updates["execution_token"] = None
         for key in (
             "started_at",
             "completed_at",
@@ -927,6 +1271,12 @@ class SQLAlchemyDiagnosisRepository:
             if execution_token is not None:
                 job = await session.get(DiagnosisJob, diagnosis_id, with_for_update=True)
                 _assert_execution_owner(job, execution_token)
+                updates.update(_accumulate_usage(job, values.get("usage")))
+                if status in _TERMINAL_STATES:
+                    updates["execution_history"] = finish_attempt(job.execution_history, status, now, values.get("usage"))
+                elif values.get("usage") and job.execution_history:
+                    updates["execution_history"] = [*job.execution_history[:-1],
+                        dict(job.execution_history[-1], models=list(getattr(values["usage"], "model_spans", []))[:100])]
             await session.execute(
                 update(DiagnosisJob)
                 .where(DiagnosisJob.diagnosis_id == diagnosis_id)
@@ -1025,6 +1375,7 @@ class SQLAlchemyDiagnosisRepository:
             session.add(
                 DiagnosisEvidence(
                     diagnosis_id=diagnosis_id,
+                    attempt=job.attempt_count,
                     step_id=step.id if step else None,
                     evidence_type=event_type,
                     source=source,
@@ -1037,6 +1388,7 @@ class SQLAlchemyDiagnosisRepository:
                 session.add(
                     DiagnosisEvidence(
                         diagnosis_id=diagnosis_id,
+                        attempt=job.attempt_count,
                         step_id=step.id if step else None,
                         evidence_type=str(item.get("evidence_type", "tool")),
                         source=str(item.get("source", "unknown_tool")),
@@ -1077,18 +1429,24 @@ class SQLAlchemyDiagnosisRepository:
                 .values(status="skipped", result=reason, completed_at=now)
             )
 
-    async def mark_resolved(self, alert: AlertmanagerAlert) -> None:
+    async def mark_resolved(self, alert: AlertmanagerAlert, *, source: str | None = None,
+                            event_key: str | None = None) -> None:
+        key = _resolution_key(alert, source, event_key)
+        digest = pending.cycle_digest(key)
         async with self._sessions.begin() as session:
-            statement = select(DiagnosisJob).where(DiagnosisJob.alert_status == "firing")
-            if alert.fingerprint:
-                statement = statement.where(DiagnosisJob.fingerprint == alert.fingerprint)
-            jobs = list((await session.scalars(statement)).all())
-            for job in jobs:
-                if not _matches_alert(_job_identity(job), alert):
-                    continue
-                job.alert_status = "resolved"
-                job.resolved_at = _parse_datetime(alert.ends_at) or utc_now()
-                job.updated_at = utc_now()
+            await pending.lock_cycle(session, digest)
+            job_id = await _find_period(session, key, source, alert)
+            end = datetime.fromisoformat(alert.ends_at.replace("Z", "+00:00"))
+            if job_id is None:
+                await pending.remember(session, digest, end)
+                return
+            # A duplicate resolution is a no-op. Never leave a fresh pending
+            # marker for an already closed period.
+            await session.execute(
+                update(DiagnosisJob)
+                .where(DiagnosisJob.diagnosis_id == job_id, DiagnosisJob.alert_status == "firing")
+                .values(alert_status="resolved", resolved_at=end, updated_at=utc_now())
+            )
 
     async def mark_incomplete_as_interrupted(self) -> int:
         now = utc_now()
@@ -1101,6 +1459,7 @@ class SQLAlchemyDiagnosisRepository:
                     error="application restarted before diagnosis completed",
                     completed_at=now,
                     lease_expires_at=None,
+                    execution_token=None,
                     updated_at=now,
                 )
             )
@@ -1120,6 +1479,7 @@ class SQLAlchemyDiagnosisRepository:
                     started_at=None,
                     completed_at=None,
                     lease_expires_at=None,
+                    execution_token=None,
                     updated_at=utc_now(),
                 )
             )
@@ -1158,12 +1518,15 @@ class SQLAlchemyDiagnosisRepository:
                 result.append(_outbox_to_dict(event))
             return result
 
-    async def mark_outbox_published(self, event_id: int) -> None:
+    async def mark_outbox_published(self, event_id: int, *, claim=None) -> bool:
         now = utc_now()
+        guard = [OutboxEvent.status == "publishing"]
+        if claim:
+            guard.extend([OutboxEvent.locked_by == claim[0], OutboxEvent.attempts == claim[1]])
         async with self._sessions.begin() as session:
-            await session.execute(
+            result = await session.execute(
                 update(OutboxEvent)
-                .where(OutboxEvent.id == event_id)
+                .where(OutboxEvent.id == event_id, *guard)
                 .values(
                     status="published",
                     published_at=now,
@@ -1174,11 +1537,13 @@ class SQLAlchemyDiagnosisRepository:
                 )
             )
 
-    async def mark_outbox_failed(self, event_id: int, error: str) -> None:
+            return result.rowcount == 1
+
+    async def mark_outbox_failed(self, event_id: int, error: str, *, claim=None) -> bool:
         async with self._sessions.begin() as session:
             event = await session.get(OutboxEvent, event_id, with_for_update=True)
-            if not event:
-                return
+            if not event or event.status != "publishing" or (claim and claim != (event.locked_by, event.attempts)):
+                return False
             now = utc_now()
             delay = min(300, 2 ** min(event.attempts, 8))
             event.status = "pending"
@@ -1187,6 +1552,7 @@ class SQLAlchemyDiagnosisRepository:
             event.locked_at = None
             event.last_error = error
             event.updated_at = now
+            return True
 
     async def get_job(self, diagnosis_id: str) -> dict[str, Any] | None:
         return await self._load_job(diagnosis_id)
@@ -1222,7 +1588,9 @@ class SQLAlchemyDiagnosisRepository:
             evidence = list((await session.scalars(select(DiagnosisEvidence).where(
                 DiagnosisEvidence.diagnosis_id == diagnosis_id, DiagnosisEvidence.id > after_id
             ).order_by(DiagnosisEvidence.id).limit(limit + 1))).all())
-            report = await session.get(DiagnosisReport, diagnosis_id)
+            report = None
+            if job.status in _TERMINAL_STATES:
+                report = await session.get(DiagnosisReport, diagnosis_id)
             return {**_summary(job), "error": job.error, "report": report.content if report else '',
                     'diagnosis_result': report.structured_result if report else None,
                     "evidence": [_evidence_to_dict(item) for item in evidence[:limit]],
@@ -1248,6 +1616,12 @@ class SQLAlchemyDiagnosisRepository:
             oldest_waiting = await session.scalar(select(func.min(DiagnosisJob.created_at)).where(
                 DiagnosisJob.status.in_(("queued", "retrying"))
             ))
+            expired_leases = await session.scalar(
+                select(func.count()).select_from(DiagnosisJob).where(
+                    DiagnosisJob.status == "running",
+                    or_(DiagnosisJob.lease_expires_at.is_(None), DiagnosisJob.lease_expires_at <= utc_now()),
+                )
+            )
             recent_failures = await session.scalar(
                 select(func.count()).select_from(DiagnosisEvidence).where(
                     DiagnosisEvidence.evidence_type == "error",
@@ -1266,7 +1640,9 @@ class SQLAlchemyDiagnosisRepository:
             ).all()
             oldest_pending = await session.scalar(
                 select(func.min(OutboxEvent.created_at)).where(
-                    OutboxEvent.status.in_(("pending", "publishing"))
+                    OutboxEvent.status.in_(("pending", "publishing")),
+                    or_(OutboxEvent.event_type != "diagnosis.retry", OutboxEvent.attempts > 0,
+                        OutboxEvent.available_at <= utc_now()),
                 )
             )
         oldest_age = 0.0
@@ -1274,6 +1650,7 @@ class SQLAlchemyDiagnosisRepository:
             oldest_age = max(0.0, (utc_now() - oldest_pending).total_seconds())
         return {
             "job_counts": {str(status): int(count) for status, count in job_rows},
+            "expired_leases": int(expired_leases or 0),
             "recent_failure_count": int(recent_failures or 0),
             "outbox_counts": {str(status): int(count) for status, count in outbox_rows},
             "outbox_oldest_pending_seconds": oldest_age,
@@ -1358,6 +1735,9 @@ def _job_to_dict(job: DiagnosisJob) -> dict[str, Any]:
     return {
         "diagnosis_id": job.diagnosis_id,
         "event_key": job.event_key,
+        "ingest_source": job.ingest_source,
+        "ingest_environment": job.ingest_environment,
+        "ingest_revision": job.ingest_revision,
         "fingerprint": job.fingerprint,
         "trigger": job.trigger,
         "status": job.status,
@@ -1365,6 +1745,8 @@ def _job_to_dict(job: DiagnosisJob) -> dict[str, Any]:
         "service": job.service,
         "alert_name": job.alert_name,
         "severity": job.severity,
+        "notification_count": job.notification_count,
+        "last_notified_at": _iso(job.last_notified_at),
         "alert": job.alert_payload,
         "steps": steps,
         "evidence": evidence,

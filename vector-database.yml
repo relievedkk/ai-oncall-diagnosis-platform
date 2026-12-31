@@ -1,6 +1,7 @@
 x-remediation-policy: &remediation-policy
   REMEDIATION_MODE: ${REMEDIATION_MODE:-dry_run}
   REMEDIATION_ADAPTER: ${REMEDIATION_ADAPTER:-dry_run}
+  REMEDIATION_CONTROL_ORIGIN: ${REMEDIATION_CONTROL_ORIGIN:-}
   REMEDIATION_APPROVAL_EXPIRY_SECONDS: ${REMEDIATION_APPROVAL_EXPIRY_SECONDS:-900}
   REMEDIATION_DEFAULT_COOLDOWN_SECONDS: ${REMEDIATION_DEFAULT_COOLDOWN_SECONDS:-900}
   REMEDIATION_MAX_ACTIONS_PER_DIAGNOSIS: ${REMEDIATION_MAX_ACTIONS_PER_DIAGNOSIS:-2}
@@ -21,6 +22,10 @@ x-diagnosis-environment: &diagnosis-environment
   CELERY_DEAD_LETTER_QUEUE: ${CELERY_DEAD_LETTER_QUEUE:-diagnosis.dead-letter}
   CELERY_REMEDIATION_QUEUE: ${CELERY_REMEDIATION_QUEUE:-remediation.control}
   CELERY_TASK_MAX_RETRIES: ${CELERY_TASK_MAX_RETRIES:-5}
+  DIAGNOSIS_DELIVERY_MAX_RETRIES: ${DIAGNOSIS_DELIVERY_MAX_RETRIES:-12}
+  DIAGNOSIS_RECOVERY_INTERVAL_SECONDS: ${DIAGNOSIS_RECOVERY_INTERVAL_SECONDS:-15}
+  DIAGNOSIS_RECOVERY_BATCH_SIZE: ${DIAGNOSIS_RECOVERY_BATCH_SIZE:-20}
+  DIAGNOSIS_RETRY_STALE_SECONDS: ${DIAGNOSIS_RETRY_STALE_SECONDS:-360}
   CELERY_TASK_SOFT_TIME_LIMIT: ${CELERY_TASK_SOFT_TIME_LIMIT:-1740}
   CELERY_TASK_TIME_LIMIT: ${CELERY_TASK_TIME_LIMIT:-1800}
   DIAGNOSIS_LEASE_SECONDS: ${DIAGNOSIS_LEASE_SECONDS:-90}
@@ -61,6 +66,8 @@ x-diagnosis-environment: &diagnosis-environment
 
 x-remediation-environment: &remediation-environment
   <<: *remediation-policy
+  REMEDIATION_CONTROL_TOKEN_FILE: ${REMEDIATION_CONTROL_TOKEN_FILE:-}
+  TEAM_ISOLATION_ENABLED: ${TEAM_ISOLATION_ENABLED:-false}
   ONCALL_CONFIG_ROOT: /app-config
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-oncall}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-oncall}
   DATABASE_AUTO_CREATE: "false"
@@ -104,7 +111,8 @@ services:
     volumes:
       - oncall_rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # A root diagnostic on a fresh volume can create a cookie the broker cannot read.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec su-exec rabbitmq rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -237,7 +245,11 @@ services:
 
   minio:
     container_name: milvus-minio
-    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    # Fresh installs pin the reviewed mirror in .env.example. A pre-existing .env
+    # without that setting keeps its original server version and data format.
+    # The legacy minio/minio namespace no longer serves this tag. Keep a
+    # maintained, locally cached image as the default for reproducible startup.
+    image: ${ONCALL_MINIO_IMAGE:-milvusdb/minio:RELEASE.2024-12-18T13-15-44Z}
     restart: unless-stopped
     environment:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}

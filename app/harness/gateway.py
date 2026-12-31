@@ -17,13 +17,25 @@ from app.harness.contracts import (
     PreparedAction,
     VerificationResult,
 )
+from app.harness.scale_control import LIVE_ADAPTER, control_origin
 
 
 def validate_remediation_adapter() -> None:
-    if config.remediation_adapter != "dry_run":
-        raise RuntimeError(
-            "REMEDIATION_ADAPTER must be 'dry_run'; this release has no production adapter"
-        )
+    if config.remediation_adapter == "dry_run":
+        return
+    if config.remediation_adapter != LIVE_ADAPTER:
+        raise RuntimeError("REMEDIATION_ADAPTER must be dry_run or scale_https")
+    if config.remediation_mode not in {"off", "assisted"}:
+        raise RuntimeError("scale_https requires assisted mode or off")
+    if config.remediation_mode == "off":
+        return
+    control_origin()
+    if config.remediation_worker_lease_seconds <= (
+        config.remediation_execution_timeout_seconds
+        + config.remediation_verification_timeout_seconds
+        + 10
+    ):
+        raise RuntimeError("REMEDIATION_WORKER_LEASE_SECONDS too short for execution and observation")
 
 
 class RemediationAdapter(Protocol):

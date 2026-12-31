@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 from alembic import command
@@ -19,6 +20,8 @@ class DatabaseManager:
         self.engine: AsyncEngine = create_async_engine(
             config.database_url,
             pool_pre_ping=True,
+            # Retire connections to a demoted writer even on non-HTTP workers.
+            pool_recycle=60 if os.environ.get("ONCALL_POD_STATE") else -1,
             pool_size=config.database_pool_size,
             max_overflow=config.database_max_overflow,
         )
@@ -59,12 +62,22 @@ class DatabaseManager:
         command.upgrade(alembic_config, "head")
 
     async def health_check(self) -> bool:
+        """A standby or read-only session cannot accept jobs, even if SELECT 1 works."""
         try:
             async with self.engine.connect() as connection:
-                await connection.execute(text("SELECT 1"))
+                writable = await connection.scalar(
+                    text(
+                        "SELECT NOT pg_is_in_recovery() "
+                        "AND current_setting('transaction_read_only') = 'off'"
+                    )
+                )
+            if writable is not True:
+                # A pre-ping can keep an old, demoted primary in the pool forever.
+                await self.engine.dispose()
+                return False
             return True
         except Exception as exc:
-            logger.warning("PostgreSQL 健康检查失败: {}", exc)
+            logger.warning("PostgreSQL 健康检查失败: {}", type(exc).__name__)
             return False
 
     async def close(self) -> None:

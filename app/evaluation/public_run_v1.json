@@ -1,0 +1,444 @@
+{
+  "predictions": {
+    "schema": "oncall.public.predictions.v1",
+    "questions_digest": "6839a2a29371084611e9f618daa9e171d03ce158c07b21340c2aafe5d60cf48d",
+    "cases": [
+      {
+        "id": "00b215b802e571f3d250dbcf",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "0abdcccd424a8086e5107100",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "maintenance"
+      },
+      {
+        "id": "0baa260acb6468046da27273",
+        "status": "diagnosed",
+        "component": "network",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "10e1f890e02fc25348e2f120",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "16f8d921214667404bbdfc71",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "query"
+      },
+      {
+        "id": "17a5b3913fab7acc2584adc3",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "1ed27cc57a0a100051b31886",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "22a2dd463b6e07a2dc1ebbae",
+        "status": "diagnosed",
+        "component": "identity",
+        "mechanism": "credential"
+      },
+      {
+        "id": "2451a69cf4e7131b20a761ca",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "5bfc367687b181d298ca9dbd",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "software"
+      },
+      {
+        "id": "5ed799196e64e379e6f527eb",
+        "status": "diagnosed",
+        "component": "network",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "62fd5057847ae63612fb69b6",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "75f09b30302db056f857e145",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "76f161df38c1401ffe2d5222",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "7c320d834de5316f61d60e5f",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "query"
+      },
+      {
+        "id": "82be1f5b16e15cc32acd90e4",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "query"
+      },
+      {
+        "id": "931301752f84367b00133d59",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "949d8b5a65ffcadc6309972d",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "query"
+      },
+      {
+        "id": "966322fd89024f2e7c5ab93a",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "9b275ad9c781250c7a2b984f",
+        "status": "diagnosed",
+        "component": "network",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "9bda9ca667d5b59160b990b4",
+        "status": "diagnosed",
+        "component": "identity",
+        "mechanism": "credential"
+      },
+      {
+        "id": "a08798dbe1d448648b2e6a6f",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "aacaaf9b81c4ac7275b5c612",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "ac7e9bfefc5c448fbdcf7faa",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "maintenance"
+      },
+      {
+        "id": "b6f1c9e92a8cbb17f1699645",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "hardware"
+      },
+      {
+        "id": "b7971142d171ef9ca0f56c87",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "c123463e327d7d2d81a4644f",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "cd0ac16a378b55772f086527",
+        "status": "diagnosed",
+        "component": "queue",
+        "mechanism": "maintenance"
+      },
+      {
+        "id": "ce8a06a5ad4fbd6fd67c89bb",
+        "status": "diagnosed",
+        "component": "network",
+        "mechanism": "saturation"
+      },
+      {
+        "id": "d94fef59248baabd708f1449",
+        "status": "diagnosed",
+        "component": "compute",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "e1dc3891f76d65155a6f0e59",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "ebe844093b88d68c58540afe",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      },
+      {
+        "id": "ec70c68393b45fefb95243fb",
+        "status": "diagnosed",
+        "component": "identity",
+        "mechanism": "credential"
+      },
+      {
+        "id": "f8af8a6ca0bce4056d547ea6",
+        "status": "diagnosed",
+        "component": "application",
+        "mechanism": "configuration"
+      }
+    ]
+  },
+  "execution": {
+    "schema": "oncall.public.execution.v1",
+    "scope": "public",
+    "production_eligible": false,
+    "method": "local_forced_pair_v1",
+    "model": "qwen2.5-1.5b-instruct-q4_k_m",
+    "temperature": 0,
+    "seed": 42,
+    "started_at": "2026-12-29T16:37:13.291238+00:00",
+    "finished_at": "2026-12-29T16:38:28.903883+00:00",
+    "questions_digest": "6839a2a29371084611e9f618daa9e171d03ce158c07b21340c2aafe5d60cf48d",
+    "predictions_digest": "d204500c08293b9fa771a25414ce2608e92f5d6a78a9d60cc985be47d0bdcf4a",
+    "requests_digest": "836783d7fb7657f8c883687b0a37525049974bf8df727e22299570401ddd9401",
+    "timeout_s": 45,
+    "total": 34,
+    "failed": 0,
+    "missing": 0,
+    "p50_ms": 1872.877,
+    "p95_ms": 4331.642,
+    "requests": [
+      {
+        "id": "00b215b802e571f3d250dbcf",
+        "elapsed_ms": 5446.121,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "0abdcccd424a8086e5107100",
+        "elapsed_ms": 1518.773,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "0baa260acb6468046da27273",
+        "elapsed_ms": 1624.777,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "10e1f890e02fc25348e2f120",
+        "elapsed_ms": 2061.688,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "16f8d921214667404bbdfc71",
+        "elapsed_ms": 1888.089,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "17a5b3913fab7acc2584adc3",
+        "elapsed_ms": 1766.68,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "1ed27cc57a0a100051b31886",
+        "elapsed_ms": 1774.922,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "22a2dd463b6e07a2dc1ebbae",
+        "elapsed_ms": 1887.762,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "2451a69cf4e7131b20a761ca",
+        "elapsed_ms": 2233.528,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "5bfc367687b181d298ca9dbd",
+        "elapsed_ms": 1763.686,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "5ed799196e64e379e6f527eb",
+        "elapsed_ms": 1577.922,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "62fd5057847ae63612fb69b6",
+        "elapsed_ms": 1922.167,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "75f09b30302db056f857e145",
+        "elapsed_ms": 2158.717,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "76f161df38c1401ffe2d5222",
+        "elapsed_ms": 4001.344,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "7c320d834de5316f61d60e5f",
+        "elapsed_ms": 2957.364,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "82be1f5b16e15cc32acd90e4",
+        "elapsed_ms": 3237.569,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "931301752f84367b00133d59",
+        "elapsed_ms": 4331.642,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "949d8b5a65ffcadc6309972d",
+        "elapsed_ms": 2310.09,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "966322fd89024f2e7c5ab93a",
+        "elapsed_ms": 2769.302,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "9b275ad9c781250c7a2b984f",
+        "elapsed_ms": 1855.767,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "9bda9ca667d5b59160b990b4",
+        "elapsed_ms": 2347.027,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "a08798dbe1d448648b2e6a6f",
+        "elapsed_ms": 1655.151,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "aacaaf9b81c4ac7275b5c612",
+        "elapsed_ms": 1733.829,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "ac7e9bfefc5c448fbdcf7faa",
+        "elapsed_ms": 1626.65,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "b6f1c9e92a8cbb17f1699645",
+        "elapsed_ms": 1859.86,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "b7971142d171ef9ca0f56c87",
+        "elapsed_ms": 1883.091,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "c123463e327d7d2d81a4644f",
+        "elapsed_ms": 2716.321,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "cd0ac16a378b55772f086527",
+        "elapsed_ms": 1872.877,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "ce8a06a5ad4fbd6fd67c89bb",
+        "elapsed_ms": 2463.094,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "d94fef59248baabd708f1449",
+        "elapsed_ms": 1846.099,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "e1dc3891f76d65155a6f0e59",
+        "elapsed_ms": 1790.275,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "ebe844093b88d68c58540afe",
+        "elapsed_ms": 1666.622,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "ec70c68393b45fefb95243fb",
+        "elapsed_ms": 1544.562,
+        "status": "diagnosed",
+        "error": null
+      },
+      {
+        "id": "f8af8a6ca0bce4056d547ea6",
+        "elapsed_ms": 1518.455,
+        "status": "diagnosed",
+        "error": null
+      }
+    ]
+  },
+  "runtime": "llama.cpp b13802",
+  "model_revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "source": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+  "threads": 3,
+  "device": "cpu"
+}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -84,6 +86,19 @@ class AlertmanagerAlert(BaseModel):
         ):
             raise ValueError("alert metadata is too large")
         return value
+
+
+def alert_event_key(alert: AlertmanagerAlert) -> str:
+    """Canonical unscoped key shared by both firing and recovery notifications."""
+    starts_at = canonical_alert_timestamp(alert.starts_at)
+    if alert.fingerprint:
+        return f"{alert.fingerprint}:{starts_at}"
+    canonical = json.dumps(
+        {"labels": alert.labels, "startsAt": starts_at},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class AlertmanagerWebhook(BaseModel):

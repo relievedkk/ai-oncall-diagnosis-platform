@@ -7,6 +7,9 @@
 tools/cls-uploader/.venv
 .env
 .env.*
+# Keep deployment configuration out of the Worker build context.
+config/*
+!config/service_catalog.json
 __pycache__
 *.pyc
 *.log
@@ -24,6 +27,8 @@ volumes
 tests
 docs
 evals
+rca_experiments
+*.egg-info
 .github
 AI智能运维与OnCall诊断平台-技术面试题.md
 AI智能运维与OnCall诊断平台-秋招面试背诵版.md

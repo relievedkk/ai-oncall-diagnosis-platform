@@ -113,8 +113,16 @@ def validate_choice(packet, choice):
             raise ValueError("unknown_choice_has_hypothesis")
         h = None
     else:
+        # A service-only answer may abstain before selecting a mechanism.  Treat
+        # a null id as an explicit unsupported-service answer instead of turning
+        # a well-formed model response into an execution failure.  A non-null id
+        # still has to be listed, and a candidate always needs an exact listed
+        # hypothesis because the server must bind its evidence and mechanism.
         h = next((h for h in payload["hypotheses"] if h["id"] == choice.hypothesis_id), None)
-        if h is None:
+        if h is None and (
+            choice.decision == "candidate"
+            or (choice.decision == "service_only" and choice.hypothesis_id is not None)
+        ):
             raise ValueError("unknown_hypothesis_id")
     reason = str(redact_sensitive(choice.reason))[:400]
     decision = SinglePassDecision(

@@ -1,38 +1,106 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OnCall Lab · 合成故障重放</title>
-  <link rel="stylesheet" href="/demo/style.css">
-  <script src="/demo/app.js" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>故障重放 · AI OnCall</title>
+    <link rel="stylesheet" href="/demo/interface.css">
+    <link rel="stylesheet" href="/demo/style.css">
+    <script src="/demo/app.js" defer></script>
 </head>
 <body>
-  <header><a class="brand" href="/">ONCALL <span>LAB</span></a><span class="pill">LOCAL / REPLAY</span></header>
-  <main>
-    <section class="intro">
-      <p class="eyebrow">可检查的诊断过程</p>
-      <h1>从告警到证据，<br>重放一次诊断。</h1>
-      <p class="lead">选择内置故障案例，查看 Agent 与固定流程如何收集证据、形成结论。</p>
-      <div class="notice"><strong>合成重放 · 不代表根因准确率</strong><p>使用合成工具数据与脚本化模型响应，无云端调用。验证流程、契约和引用；语义结论与建议仍需人工复核。无真实处置能力。</p></div>
-    </section>
-    <section class="workspace" aria-label="案例重放工作区">
-      <aside class="panel cases-panel"><div class="section-title"><h2>故障案例</h2><span id="case-count">加载中</span></div><div id="cases" class="case-list"></div></aside>
-      <article class="panel run-panel">
-        <div class="case-heading"><p class="eyebrow" id="case-id">选择案例</p><h2 id="case-title">准备重放</h2><p id="case-description"></p></div>
-        <div class="controls"><label for="strategy">诊断策略</label><select id="strategy"><option value="agent">Agent · 按中间结果规划</option><option value="baseline">Baseline · 指标 → 日志 → 总结</option></select><button id="run" disabled>开始重放 <span aria-hidden="true">↗</span></button></div>
-        <p id="run-status" class="status" role="status" aria-live="polite">正在加载内置案例…</p>
-        <div id="result" hidden>
-          <div class="result-head"><h3>诊断结论（待人工复核）</h3><span id="outcome" class="pill"></span></div>
-          <p id="summary" class="summary"></p>
-          <div class="result-grid"><section><h3>观测事实与证据引用</h3><div id="observations"></div></section><section><h3>候选原因、支持与反证</h3><div id="hypotheses"></div></section></div>
-          <section class="trace-section"><div class="section-title"><h3>运行轨迹</h3><span>脚本调用 / 本机耗时</span></div><ol id="trace" class="trace"></ol></section>
-          <section class="limits"><h3>缺失证据与限制</h3><div id="limitations"></div></section>
-          <details><summary>结构化结果与原始报告</summary><pre id="raw-result"></pre></details>
+    <a class="skip" href="#experiment">跳到诊断策略</a>
+    <header>
+        <div class="bar">
+            <span class="brand">
+                <span class="brand-mark">
+                    <svg class="oc-icon" aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M2 12h5l3-9 4 18 3-9h5"/>
+                    </svg>
+                </span>
+                AI OnCall
+            </span>
+            <span class="mode">本机演练</span>
         </div>
-      </article>
-    </section>
-    <footer>12 个合成案例 · 仅本机回环访问 · 不使用真实凭据 · Ctrl+C 退出服务</footer>
-  </main>
+    </header>
+    <main>
+        <div class="intro">
+            <h1>故障重放</h1>
+            <p>用合成数据核对诊断步骤和证据。重放不调用云端模型，不执行处置，也不衡量根因准确率。</p>
+        </div>
+        <div class="workspace">
+            <aside class="panel cases-panel" aria-labelledby="list-title">
+                <div class="section-title">
+                    <h2 id="list-title">故障案例</h2>
+                    <span class="count" id="case-count">加载中</span>
+                </div>
+                <div id="cases" class="case-list"></div>
+                <div class="case-select">
+                    <select id="case-picker" aria-labelledby="list-title" disabled></select>
+                </div>
+            </aside>
+            <article aria-labelledby="case-title">
+                <section class="panel settings">
+                    <p class="case-meta"><span id="service"></span><span id="case-id"></span></p>
+                    <h2 id="case-title">准备重放</h2>
+                    <p id="case-description"></p>
+                    <fieldset id="experiment" tabindex="-1" disabled>
+                        <legend>诊断策略</legend>
+                        <div class="strategies">
+                            <label><input type="radio" name="strategy" value="agent" checked>
+                                <span><strong>Agent</strong><small>根据每一步的结果调整计划</small></span>
+                            </label>
+                            <label><input type="radio" name="strategy" value="baseline">
+                                <span><strong>固定流程</strong><small>依次查询指标、日志并总结</small></span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <div class="actions">
+                        <p id="run-status" role="status" aria-live="polite">正在加载案例…</p>
+                        <button type="button" id="retry" class="oc-secondary" hidden>重新加载</button>
+                        <button type="button" id="run" class="oc-primary" aria-controls="result" disabled>
+                            <svg class="oc-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>
+                            <span id="run-label">开始重放</span>
+                        </button>
+                    </div>
+                </section>
+                <div id="result" hidden>
+                    <section class="panel">
+                        <div class="section-title">
+                            <h2 id="result-title">重放结果</h2>
+                            <span id="outcome"></span>
+                        </div>
+                        <p id="summary"></p>
+                        <dl id="metrics"></dl>
+                        <p class="hint">脚本调用和本机耗时仅反映本次重放。诊断结论需人工复核。</p>
+                    </section>
+                    <section class="panel">
+                        <div class="section-title">
+                            <h2>观测与证据</h2>
+                            <span class="count" id="evidence-count"></span>
+                        </div>
+                        <div id="observations"></div>
+                        <section class="subsection" id="hypotheses"></section>
+                    </section>
+                    <section class="panel limits">
+                        <h2>待核实的问题</h2>
+                        <div id="limitations"></div>
+                    </section>
+                    <section class="panel trace-panel">
+                        <details id="trace-fold">
+                            <summary>运行轨迹 <span class="count" id="step-count"></span></summary>
+                            <ol id="trace" class="trace"></ol>
+                        </details>
+                        <details id="raw-fold">
+                            <summary>结构化结果与原始报告</summary>
+                            <pre id="raw-result" tabindex="0" aria-label="完整重放数据"></pre>
+                        </details>
+                    </section>
+                </div>
+            </article>
+        </div>
+        <footer>仅限本机访问。终端按 <kbd>Ctrl + C</kbd> 退出演练服务。</footer>
+    </main>
 </body>
 </html>

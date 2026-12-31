@@ -1,0 +1,10 @@
+{
+  "sources": {
+    "staging-commerce": {
+      "environment": "staging",
+      "mode": "shadow",
+      "token_files": ["/run/secrets/oncall-commerce-staging"],
+      "services": ["checkout", "orders"]
+    }
+  }
+}

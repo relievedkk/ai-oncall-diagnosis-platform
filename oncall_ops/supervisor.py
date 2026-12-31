@@ -107,7 +107,7 @@ class Supervisor:
         backoff=(1, 2, 4, 8, 16, 30), restart_limit=5, restart_window=300,
         health_check=_http_alive, health_interval=10, health_timeout=2,
         shutdown_timeout=10, terminate_timeout=5, poll_interval=0.5,
-        run_id=None,
+        run_id=None, before_resume=None,
     ):
         self.root = Path(root).resolve()
         self.state = Path(state).resolve()
@@ -123,6 +123,7 @@ class Supervisor:
             raise ValueError("Invalid supervisor run identity")
         self.run_id = run_id if run_id is not None else uuid.uuid4().hex
         self._popen, self._clock, self._sleep = popen, clock, sleep
+        self.before_resume = before_resume
         self.backoff, self.restart_limit, self.restart_window = backoff, restart_limit, restart_window
         self.health_check, self.health_interval, self.health_timeout = health_check, health_interval, health_timeout
         self.shutdown_timeout, self.terminate_timeout = shutdown_timeout, terminate_timeout
@@ -315,6 +316,22 @@ class Supervisor:
             self.start()
             return
         control = self._read_control()
+        if self.paused and control.get("run_id") != self.run_id:
+            # A missing, partial or stale control file is not permission to resume.
+            self.maintenance = True
+            self.control_error = self.control_error or "resume_intent_missing"
+            self._write_state(strict=strict_state)
+            return
+        if self.paused and not control.get("pause") and not control.get("shutdown") and self.before_resume:
+            # Read the release pointer *after* receiving the matching resume
+            # intent, while all previous children are still stopped.
+            try:
+                self.before_resume()
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError):
+                self.maintenance = True
+                self.control_error = "release_preflight_failed"
+                self._write_state(strict=strict_state)
+                return
         maintenance = bool(control.get("maintenance", False))
         if self._maintenance_observed and self.maintenance and not maintenance:
             self.admission_epoch += 1

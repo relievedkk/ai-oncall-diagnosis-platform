@@ -271,13 +271,25 @@ class DockerRunner:
         while pending and time.monotonic() < deadline:
             for service, item in list(pending.items()):
                 try:
-                    self.run(['exec', item['id'], *checks[service]], timeout=10)
                     if service == 'rabbitmq':
-                        # Erlang ping succeeds before the management listener is ready.
+                        # A root CLI can win the first-boot race and create a
+                        # root-only cookie before the broker initializes. Wait
+                        # for the management API and always ping as the broker.
                         self._rabbit(item['id'], 'GET', 'overview')
+                        self.run(['exec', '--user', 'rabbitmq', item['id'], *checks[service]], timeout=10)
+                    else:
+                        self.run(['exec', item['id'], *checks[service]], timeout=10)
                     del pending[service]
-                except (DockerUnavailable, OSError, ValueError, HTTPException, URLError):
-                    pass
+                except (DockerUnavailable, OSError, ValueError, HTTPException, URLError,
+                        subprocess.TimeoutExpired):
+                    try:
+                        state = self.run(['inspect', '--format', '{{.State.Status}}', item['id']], timeout=5)
+                    except (DockerUnavailable, OSError, subprocess.TimeoutExpired):
+                        continue
+                    if state.strip() in {'exited', 'dead'}:
+                        raise DockerUnavailable(
+                            f'Isolated {service} exited during startup; inspect its service logs'
+                        ) from None
             if pending:
                 time.sleep(1)
         if pending:
@@ -329,9 +341,9 @@ class DockerRunner:
     def _rabbit(self, container, method, path, payload=None):
         import base64
         import urllib.request
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, request, file_pointer, code, message, headers, new_url):
-                return None
+
+        from .http_probe import open_check
+
         credentials = getattr(self, 'credentials', {})
         auth = (credentials['RABBITMQ_DEFAULT_USER'] + ':' + credentials['RABBITMQ_DEFAULT_PASS']).encode()
         request = urllib.request.Request(f'http://127.0.0.1:{self._port(container, 15672)}/api/{path}',
@@ -339,8 +351,7 @@ class DockerRunner:
                                          method=method, headers={'Authorization': 'Basic ' + base64.b64encode(auth).decode(),
                                                                  'Content-Type': 'application/json'})
         # Literal localhost HTTP endpoint, and redirects cannot forward Authorization.
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-        with opener.open(request, timeout=15) as response:
+        with open_check(request, timeout=15) as response:
             payload = response.read(32 * 1024 * 1024 + 1)
             if len(payload) > 32 * 1024 * 1024:
                 raise DockerUnavailable('Rabbit verification response exceeds bounded size')

@@ -1,0 +1,17 @@
+{
+  "schema": "oncall.fleet.targets.v1",
+  "release": "v3-001",
+  "start": "2026-01-01T01:00:00Z",
+  "end": "2026-01-01T01:30:00Z",
+  "anchor": "diag-0000000000000000",
+  "targets": [
+    {
+      "host": "staging.first.example.invalid",
+      "pod": "oncall-api-example-first"
+    },
+    {
+      "host": "staging.second.example.invalid",
+      "pod": "oncall-api-example-second"
+    }
+  ]
+}

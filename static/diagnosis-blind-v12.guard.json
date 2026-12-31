@@ -1,0 +1,57 @@
+{
+  "schema": "oncall.accuracy.guard.v1",
+  "n": 36,
+  "minimum_cases": 30,
+  "required_rate": 0.9,
+  "metrics": {
+    "service": {
+      "correct": 34,
+      "total": 36,
+      "rate": 0.9444444444444444,
+      "wilson_95": [
+        0.8185502589238878,
+        0.9846303362329332
+      ],
+      "meets_point_target": true,
+      "meets_lower_bound": false
+    },
+    "mechanism": {
+      "correct": 34,
+      "total": 36,
+      "rate": 0.9444444444444444,
+      "wilson_95": [
+        0.8185502589238878,
+        0.9846303362329332
+      ],
+      "meets_point_target": true,
+      "meets_lower_bound": false
+    },
+    "joint": {
+      "correct": 33,
+      "total": 36,
+      "rate": 0.9166666666666666,
+      "wilson_95": [
+        0.7817298972308114,
+        0.9712519107287082
+      ],
+      "meets_point_target": true,
+      "meets_lower_bound": false
+    }
+  },
+  "execution": {
+    "success": 36,
+    "total": 36,
+    "rate": 1.0
+  },
+  "isolation": {
+    "passed": true,
+    "content_overlap_checked": false,
+    "content_overlap": null,
+    "eligible": false
+  },
+  "production_eligible": false,
+  "reasons": [
+    "isolation_incomplete",
+    "confidence_lower_bound_below_target"
+  ]
+}

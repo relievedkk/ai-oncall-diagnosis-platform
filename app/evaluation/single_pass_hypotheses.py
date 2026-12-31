@@ -27,7 +27,13 @@ RESOURCE_FAMILIES = ("cpu", "mem", "disk", "socket")
 
 
 def collect_evidence(
-    view, *, incident=None, semantics=None, status_semantics=None, telemetry_profile=None
+    view,
+    *,
+    incident=None,
+    semantics=None,
+    status_semantics=None,
+    telemetry_profile=None,
+    log_classifications=None,
 ):
     window = make_window(view, incident=incident)
     resolved = resolve_semantics(view, telemetry_profile)
@@ -35,7 +41,12 @@ def collect_evidence(
         resolved.update(semantics)
     facts = (
         metric_facts(view, window, semantics=resolved)
-        + log_facts(view, window, timestamp_unit=getattr(view, "log_timestamp_unit", "seconds"))
+        + log_facts(
+            view,
+            window,
+            timestamp_unit=getattr(view, "log_timestamp_unit", "seconds"),
+            classifications=log_classifications,
+        )
         + trace_facts(view, window, status_semantics=status_semantics)
     )
     quality = {
@@ -120,6 +131,13 @@ def _trace_delay(f, *, own=False):
         and after is not None
         and after > 2 * before
     )
+
+
+def _degraded_response(f):
+    """A significant recovery is not evidence of an impaired response."""
+    if f.source == "metrics":
+        return f.family in {"delay", "error"} and _changed(f) and f.data.get("direction") == "up"
+    return _trace_delay(f)
 
 
 def _edge_latency_ratio(f, *, client=False, zero_increase=False):
@@ -431,9 +449,7 @@ def localization_support_refs(evidence, service):
     """Localize a possible fault service independently of full mechanism confirmation."""
     facts = [f for f in evidence.facts if f.service == service]
     shifts = [f for f in facts if _changed(f) and f.family in FAULTS and f.family != "delay"]
-    responses = [
-        f for f in facts if (_changed(f) and f.family in {"delay", "error"}) or _trace_delay(f)
-    ]
+    responses = [f for f in facts if _degraded_response(f)]
     load = [f for f in facts if _stable(f) and f.family == "workload"]
     specific = [f for f in facts if _specific(f)]
     if specific and responses:
@@ -466,8 +482,7 @@ def _for_service(evidence, service):
     changed = [f for f in facts if _changed(f)]
     stable = [f for f in facts if _stable(f)]
     events = [f for f in facts if _specific(f) or _corroborated_errno(f, changed)]
-    latency = [f for f in changed if f.family in {"delay", "error"}]
-    latency += [f for f in facts if _trace_delay(f)]
+    latency = [f for f in facts if _degraded_response(f)]
     edges = [f for f in facts if f.source == "traces" and f.family == "edge"]
     path = _localized_path(evidence, service, facts, edges)
     failures = [f for f in facts if _request_failure(f)]
@@ -483,7 +498,9 @@ def _for_service(evidence, service):
     hypotheses = []
     for fault in FAULTS:
         rpc_wait = ()
-        own = [f for f in changed if f.family == fault]
+        own = [
+            f for f in changed if f.family == fault and (fault != "delay" or _degraded_response(f))
+        ]
         direct = [f for f in events if f.family in EVENTS[fault]]
         competitors = [
             f
@@ -590,6 +607,7 @@ def _for_service(evidence, service):
                 f
                 for f in own
                 if f.data.get("metric_kind") == "gauge"
+                and f.data.get("direction") == "up"
                 and f.data.get("unit") == "count"
                 and isinstance(f.data.get("resource_limit"), Real)
                 and not isinstance(f.data.get("resource_limit"), bool)
@@ -783,16 +801,22 @@ def rank_hypotheses(evidence, *, limit=5):
     # An empty candidate can anchor an abstention when no type has evidence.
     # Otherwise leave those slots for candidates with observed support.
     ordered = [h for h in ordered if h.supporting_refs] or ordered[:1]
-    chosen, seen = [], set()
     # Reserve up to three slots for different services before adding type alternatives.
-    services = set()
+    leaders = {}
     for h in ordered:
-        if h.service not in services:
-            chosen.append(h)
-            seen.add((h.service, h.fault))
-            services.add(h.service)
-            if len(chosen) == min(3, limit):
+        leaders.setdefault(h.service, h)
+    chosen = list(leaders.values())[: min(3, limit)]
+    if limit >= 3 and len(leaders) > 3:
+        # A large isolated shift can outrank every independently localizable service.
+        # Reuse the full catalog rather than rescoring each service for eligibility.
+        eligible_services = {h.service for h in all_hypotheses if h.eligible}
+        for index, h in enumerate(leaders.values()):
+            if h.service in eligible_services or localization_support_refs(evidence, h.service):
+                if index >= 3:
+                    chosen[-1] = h
                 break
+    services = {h.service for h in chosen}
+    seen = {(h.service, h.fault) for h in chosen}
     for h in ordered:
         if len(chosen) == limit:
             break
@@ -812,10 +836,4 @@ def supported_service(evidence, service):
         return False
     if localization_support_refs(evidence, service):
         return True
-    if any(h.eligible for h in _for_service(evidence, service)):
-        return True
-    facts = [f for f in evidence.facts if f.service == service]
-    # Partial localization can retain a service-specific event with independent response evidence.
-    return any(_specific(f) for f in facts) and any(
-        (_changed(f) and f.family in {"delay", "error"}) or _trace_delay(f) for f in facts
-    )
+    return any(h.eligible for h in _for_service(evidence, service))

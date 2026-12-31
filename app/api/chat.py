@@ -13,7 +13,7 @@ from sse_starlette.sse import EventSourceResponse
 from app.agent.mcp_client import format_exception_chain
 from app.models.request import ChatRequest, ClearRequest
 from app.models.response import ApiResponse, SessionInfoResponse
-from app.services.conversation_memory import ContextBudgetExceeded
+from app.services.conversation_memory import CONTEXT_LIMIT_MESSAGE, ContextBudgetExceeded
 from app.services.rag_agent_service import rag_agent_service, shared_quota_error_event
 from app.services.shared_model_quota import SharedQuotaExceeded, SharedQuotaUnavailable
 from app.services.usage_feedback import InteractionTracker
@@ -89,13 +89,18 @@ async def chat(request: ChatRequest, http_request: Request):
                 },
             },
         )
-    except ContextBudgetExceeded as exc:
+    except ContextBudgetExceeded:
         return JSONResponse(
             status_code=413,
             content={
                 "code": 413,
                 "message": "请缩小问题或工具查询范围",
-                "data": {"success": False, "answer": None, "errorMessage": str(exc)},
+                "data": {
+                    "success": False,
+                    "answer": None,
+                    "errorMessage": CONTEXT_LIMIT_MESSAGE,
+                    "error_code": "context_limit",
+                },
             },
         )
     except Exception as e:
@@ -206,8 +211,15 @@ async def chat_stream(request: ChatRequest, http_request: Request):
                     elif chunk_type == "error":
                         # 发送错误信息
                         error_event = {"type": "error", "data": "对话服务暂时不可用"}
+                        if chunk.get("error_code") == "context_limit":
+                            error_event = {
+                                "type": "error",
+                                "data": CONTEXT_LIMIT_MESSAGE,
+                                "error_code": "context_limit",
+                            }
                         if chunk.get("error_code") in {
-                            "shared_model_quota_exceeded", "shared_model_quota_unavailable"
+                            "shared_model_quota_exceeded",
+                            "shared_model_quota_unavailable",
                         }:
                             error_event = {
                                 "type": "error",

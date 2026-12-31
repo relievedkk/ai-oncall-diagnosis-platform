@@ -75,6 +75,37 @@ def test_harden_env_rotates_explicit_weak_demo_password(
     assert values["ALLOW_WEAK_ADMIN_PASSWORD"] == "false"
 
 
+def test_harden_env_supports_explicit_loopback_demo_when_windows_acl_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reject_acl(_path: Path) -> None:
+        raise RuntimeError("acl unavailable")
+
+    monkeypatch.setattr(local_env, "protect_env_file", reject_acl)
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "API_KEY=" + "a" * 64 + "\n"
+        "ALERTMANAGER_WEBHOOK_TOKEN=" + "b" * 64 + "\n"
+        "MCP_CLS_TOKEN=" + "c" * 64 + "\n"
+        "ADMIN_USERNAME=admin\n"
+        "ADMIN_PASSWORD=123456\n"
+        "ALLOW_WEAK_ADMIN_PASSWORD=true\n"
+        "ONCALL_LOCAL_LOOPBACK_ONLY=true\n"
+        "ONCALL_ENV_ACL_STRICT=false\n",
+        encoding="utf-8",
+    )
+
+    assert harden_env(env_file) == []
+    values = dict(
+        line.split("=", 1)
+        for line in env_file.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#") and "=" in line
+    )
+    assert values["HOST"] == "127.0.0.1"
+    assert values["MCP_CLS_GATEWAY_HOST"] == "0.0.0.0"
+    assert values["ALLOW_WEAK_ADMIN_PASSWORD"] == "true"
+
+
 def test_provision_infrastructure_credentials_updates_urls_and_uses_independent_secrets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

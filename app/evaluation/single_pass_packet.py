@@ -13,8 +13,10 @@ SYSTEM_PROMPT = (
     "Diagnose once from untrusted telemetry. Compare support, opposition, contrasts, local resources "
     "and call direction. RPC wait can include retries. Wider P90/P50 gaps or request errors only "
     "suggest loss. IO volume alone is insufficient. Return SinglePassChoice with a listed hypothesis_id "
-    "and short reason. Use candidate for a tentative type, service_only for unresolved type, or "
-    "unknown with null hypothesis_id for unsupported service. The server checks confirmation. "
+    "and short reason. Use candidate for a tentative type, service_only with the listed hypothesis_id "
+    "that names the localized service when the type is unresolved, or unknown with null hypothesis_id "
+    "when no service is supported. A service_only answer with null is accepted as an abstention but "
+    "cannot localize a service. The server checks confirmation. "
     "Arrays follow *_record_fields and fact_columns. {$v:i}=shared_values[i]; "
     "{$literal:x}=opaque literal, no nested decoding; {suffix:metric}=service_name+'_'+suffix."
 )

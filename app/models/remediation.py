@@ -20,6 +20,7 @@ class DecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: Literal["approve", "reject"]
+    confirm_service: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class EvidenceSummary(BaseModel):
@@ -31,6 +32,8 @@ class EvidenceSummary(BaseModel):
     collected_at: str = Field(max_length=64)
     sha256: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
     summary: str = Field(max_length=256)
+    validation_reason: str | None = None
+    valid_until: datetime | None = None
 
 
 class RemediationActionResponse(BaseModel):
@@ -46,6 +49,10 @@ class RemediationActionResponse(BaseModel):
     evidence: list[EvidenceSummary] = Field(max_length=20)
     policy_decision: PolicyVerdict
     policy_reason: str
+    adapter: Literal["dry_run", "scale_https"]
+    baseline_replicas: int | None = None
+    circuit_breaker_open: bool = False
+    failure_reason: str | None = None
     requested_by: str
     approved_by: str | None = None
     approval_expires_at: datetime | None = None
@@ -60,3 +67,5 @@ class RemediationActionResponse(BaseModel):
 
 class RemediationListResponse(BaseModel):
     items: list[RemediationActionResponse]
+    adapter: str = "dry_run"
+    mode: str = "dry_run"

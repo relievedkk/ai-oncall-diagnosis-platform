@@ -15,9 +15,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import config
-from app.core.remediation_evidence import frozen_evidence_authorizes
-from app.db.models import DiagnosisJob, OutboxEvent, RemediationAction
+from app.core.remediation_evidence import (
+    frozen_evidence_authorizes,
+    scale_report_binding,
+    scale_report_matches,
+)
+from app.db.models import DiagnosisJob, DiagnosisReport, OutboxEvent, RemediationAction, User
 from app.db.session import database_manager
+from app.harness.scale_control import LIVE_REASON
 from app.repositories.diagnosis import DiagnosisLeaseLostError, _assert_execution_owner
 
 DecisionResult = Literal["approved", "rejected", "expired", "missing", "conflict"]
@@ -42,7 +47,38 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _bind_live_report(action: dict, attempt: int, report: dict | None) -> None:
+    """Called while holding the diagnosis lease lock, before inserting a live proposal."""
+    binding = scale_report_binding(
+        action["diagnosis_id"], action["target_service"], attempt, report
+    )
+    snapshot = action["evidence_snapshot"]
+    references = [
+        item.get("evidence_ref")
+        for item in snapshot[1:]
+        if item["success"] and item["evidence_type"] == "metric"
+    ]
+    if (
+        not binding
+        or not report
+        or not references
+        or any(ref not in report["cause_evidence_refs"] for ref in references)
+    ):
+        raise ValueError("missing current diagnosis and cited metric for scale proposal")
+    snapshot[0].update(binding)
+
+
 class RemediationRepository(Protocol):
+    async def control_authorized(
+        self,
+        diagnosis_id: str,
+        service: str,
+        principal: int,
+        grant: dict,
+        *,
+        recovery: bool = False,
+    ) -> bool: ...
+
     def proposal_guard(self): ...
 
     async def create(
@@ -94,6 +130,12 @@ class InMemoryRemediationRepository:
         self._lock = asyncio.Lock()
         self._proposal_lock = asyncio.Lock()
 
+    async def control_authorized(
+        self, diagnosis_id: str, service: str, principal: int, grant: dict, *, recovery: bool = False,
+    ) -> bool:
+        # No authoritative operator directory exists in this store.
+        return False
+
     @asynccontextmanager
     async def proposal_guard(self) -> AsyncIterator[None]:
         async with self._proposal_lock:
@@ -110,6 +152,13 @@ class InMemoryRemediationRepository:
 
             now = utc_now()
             action = copy.deepcopy(values)
+            if action.get("policy_reason") == LIVE_REASON:
+                if not execution_token or self._diagnosis_repository is None:
+                    raise DiagnosisLeaseLostError("scale proposal requires a diagnosis lease")
+                source = self._diagnosis_repository._jobs[action["diagnosis_id"]]
+                if source.get("ingest_source") and source.get("ingest_environment") != "production":
+                    raise ValueError("live grant requires a production source")
+                _bind_live_report(action, source["attempt_count"], source.get("diagnosis_result"))
             action.setdefault("id", str(uuid4()))
             action.setdefault("created_at", now)
             action.setdefault("updated_at", now)
@@ -131,6 +180,8 @@ class InMemoryRemediationRepository:
             _assert_execution_owner(job, execution_token)
             if job.get("status") != "running":
                 raise DiagnosisLeaseLostError("diagnosis is no longer running")
+            if job.get("alert_status") == "resolved" or job.get("resolved_at"):
+                raise ValueError("alert period already resolved")
             yield
 
     async def get(self, action_id: str) -> dict[str, Any] | None:
@@ -317,6 +368,47 @@ class SQLAlchemyRemediationRepository:
     ) -> None:
         self._sessions = sessions or database_manager.session_factory
 
+    async def control_authorized(
+        self,
+        diagnosis_id: str,
+        service: str,
+        principal: int,
+        grant: dict,
+        *,
+        recovery: bool = False,
+    ) -> bool:
+        roles = ("admin",) if config.team_isolation_enabled else ("admin", "operator")
+        active_principal = (
+            select(User.id)
+            .where(
+                User.id == principal,
+                User.role.in_(roles),
+                User.is_active.is_(True),
+            )
+            .exists()
+        )
+        source = (
+            select(DiagnosisJob.attempt_count, DiagnosisReport.structured_result)
+            .join(DiagnosisReport, DiagnosisReport.diagnosis_id == DiagnosisJob.diagnosis_id)
+            .where(
+                DiagnosisJob.diagnosis_id == diagnosis_id,
+                DiagnosisJob.trigger == "alertmanager",
+                DiagnosisJob.ingest_source.is_(None) | (DiagnosisJob.ingest_environment == "production"),
+                DiagnosisJob.service == service,
+                DiagnosisJob.status == "completed",
+            )
+        )
+        # Compensation may need to finish after resolution or operator revocation,
+        # but it can never switch to another attempt or another report.
+        if not recovery:
+            source = source.where(active_principal, DiagnosisJob.alert_status == "firing",
+                                  DiagnosisJob.resolved_at.is_(None))
+        async with self._sessions() as session:
+            row = (await session.execute(source)).one_or_none()
+            return row is not None and scale_report_matches(
+                diagnosis_id, service, row.attempt_count, row.structured_result, grant,
+            )
+
     @asynccontextmanager
     async def proposal_guard(self) -> AsyncIterator[None]:
         async with self._sessions.begin() as session:
@@ -333,10 +425,16 @@ class SQLAlchemyRemediationRepository:
         try:
             async with self._sessions.begin() as session:
                 if execution_token is not None:
-                    job = await session.get(DiagnosisJob, values["diagnosis_id"], with_for_update=True)
+                    job = await session.get(
+                        DiagnosisJob, values["diagnosis_id"], with_for_update=True
+                    )
                     _assert_execution_owner(job, execution_token)
                     if job.status != "running":
                         raise DiagnosisLeaseLostError("diagnosis is no longer running")
+                    # The alert may have recovered after the agent's last check.
+                    # Inspect it under the same row lock as proposal creation.
+                    if job.alert_status == "resolved" or job.resolved_at is not None:
+                        raise ValueError("alert period already resolved")
                 existing = await session.scalar(
                     select(RemediationAction).where(
                         RemediationAction.idempotency_key == idempotency_key
@@ -344,7 +442,17 @@ class SQLAlchemyRemediationRepository:
                 )
                 if existing is not None:
                     return _action_to_dict(existing), False
-                action = RemediationAction(**_model_values(values))
+                fields = _model_values(values)
+                if fields.get("policy_reason") == LIVE_REASON:
+                    if not execution_token:
+                        raise DiagnosisLeaseLostError("scale proposal requires a diagnosis lease")
+                    report = await session.get(DiagnosisReport, values["diagnosis_id"])
+                    if job.ingest_source and job.ingest_environment != "production":
+                        raise ValueError("live grant requires a production source")
+                    _bind_live_report(
+                        fields, job.attempt_count, report.structured_result if report else None
+                    )
+                action = RemediationAction(**fields)
                 session.add(action)
                 await session.flush()
                 if enqueue:

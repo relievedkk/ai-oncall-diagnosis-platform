@@ -330,12 +330,20 @@ service.serve_forever()
 
         def pause(self):
             super().pause()
+            self.stop_http_service()
+
+        def abort_candidate(self, previous):
+            super().abort_candidate(previous)
+            self.stop_http_service()
+
+        def stop_http_service(self):
             if self.process:
                 self.process.terminate()
                 self.process.wait(timeout=5)
                 self.process = None
 
         def start_version(self, record):
+            assert self.process is None, "previous HTTP service is still running"
             super().start_version(record)
             port_file = tmp_path / f"port-{len(self.started)}"
             self.process = subprocess.Popen(
@@ -363,5 +371,6 @@ service.serve_forever()
         pointer = json.loads((state / 'active-release.json').read_text())
         assert pointer['version'] == 'v1' and driver.smoke(pointer)
         assert driver.started == ['v1', 'v2', 'v1']
+        assert driver.aborted == 1
     finally:
         driver.pause()

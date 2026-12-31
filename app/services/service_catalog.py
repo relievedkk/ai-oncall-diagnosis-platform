@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -10,6 +9,7 @@ from typing import Any
 from loguru import logger
 
 from app.config import config
+from app.services.catalog_schema import load_catalog
 
 _KNOWN_REMEDIATION_ACTIONS = {
     "restart_instance",
@@ -21,21 +21,24 @@ _DISABLED_REMEDIATION = {"enabled": False, "allowed_actions": []}
 
 class ServiceCatalog:
     def __init__(self, path: str | None = None):
-        self.path = Path(path) if path is not None else config.resolve_config_path(config.service_catalog_path)
+        self.path = (
+            Path(path)
+            if path is not None
+            else config.resolve_config_path(config.service_catalog_path)
+        )
         self._services: dict[str, dict[str, Any]] = {}
         self.reload()
 
     def reload(self) -> None:
         try:
-            payload = json.loads(self.path.read_text(encoding="utf-8"))
-            services = payload.get("services", {})
-            self._services = services if isinstance(services, dict) else {}
-        except FileNotFoundError:
-            logger.warning("Service catalog not found: {}", self.path)
+            self._services = load_catalog(self.path)
+            self.available = True
+        except (OSError, ValueError, RecursionError) as exc:
+            logger.error(
+                "Service catalog unavailable ({}) valid catalog required", type(exc).__name__
+            )
             self._services = {}
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.error("Failed to load service catalog {}: {}", self.path, exc)
-            self._services = {}
+            self.available = False
 
     def resolve(self, labels: dict[str, str] | None) -> tuple[str, dict[str, Any]]:
         labels = labels or {}
@@ -45,13 +48,13 @@ class ServiceCatalog:
             labels.get("app", ""),
             labels.get("instance", ""),
         ]
-        normalized = {candidate.casefold() for candidate in candidates if candidate}
-
-        for name, entry in self._services.items():
-            aliases = {name, str(entry.get("prometheus_job", ""))}
-            aliases.update(str(alias) for alias in entry.get("aliases", []))
-            if normalized.intersection(alias.casefold() for alias in aliases if alias):
-                return name, dict(entry)
+        # Explicit service labels take priority over a shared exporter job.
+        for candidate in candidates:
+            if candidate:
+                for name, entry in self._services.items():
+                    aliases = (name, entry.get("prometheus_job", ""), *entry.get("aliases", []))
+                    if any(candidate.casefold() == alias.casefold() for alias in aliases):
+                        return name, dict(entry)
 
         fallback = next((candidate for candidate in candidates if candidate), "unknown")
         return fallback, {

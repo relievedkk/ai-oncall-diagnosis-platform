@@ -10,6 +10,58 @@
 
 [快速开始](#快速开始) · [工程设计](#关键工程设计) · [验证记录](#质量与验证) · [运行手册](docs/windows-operations.md) · [接口与安全](docs/api-and-security.md)
 
+## 业务试点
+
+在“服务监控”选择一条业务链，核对当前采样、上下游和未恢复告警。打开任务后查看证据、认领和交接。任务结束后发布复盘，在“质量与成本”回查未命中样本和改进项。
+
+| 入口 | 可以完成的工作 |
+| --- | --- |
+| [业务接入](docs/business-sources.md) | 登记独立 Alertmanager 来源，分离预生产与生产，预览服务路由，检查投递状态与配置缺口 |
+| [容量压测](docs/capacity.md) | 通过命令行执行隔离写入或授权预生产只读测试，在浏览器本地对照分档报告 |
+| [故障评测](docs/field-cases.md) | 值班员交叉复核已发布复盘，管理员冻结批次、分离题目与答案、对比候选和历史诊断 |
+| [告警聚合](docs/reliability.md#告警聚合) | 对照接入次数、告警周期和事件组，核实依赖服务的先后顺序，按规则临时静默 |
+| [可靠性与追踪](docs/reliability.md) | 查看服务目标、错误预算、失败样本和任务链路，区分诊断耗时与业务可用性 |
+| [处置中心](docs/controlled-remediation.md) | 复核证据与审批，查看执行、验证、回滚及熔断状态 |
+| [服务监控](docs/observability.md) | 接入业务服务、校验目录、查询 Prometheus、展开依赖关系、核对采样及告警 |
+| [故障复盘](docs/incident-reviews.md) | 按实际根因修订复盘，记录负责人和期限，回放证据时间线，导出已发布记录 |
+| [质量与成本](docs/incident-reviews.md#统计口径) | 观察复盘覆盖、根因命中、错误确诊、队列时延和有用量依据的模型估价 |
+| [知识管理](docs/knowledge-center.md) | 搜索、预览、上传、核对索引版本，受控重建指定文档 |
+| [组织与权限](docs/organization.md) | 配置团队服务范围、可选 OIDC 登录与应急本地账号 |
+
+[第五阶段大纲与验收](docs/phase-five.md) · [容器联调与跨节点验证](docs/fleet.md) · [34 起公开事故实测](docs/public-incidents.md) · [真实监控、日志、云事件和电商 HTTP 回放](docs/public-signals.md)
+
+管理员可在「故障评测 → 数据回放」查看 17 条监控序列、2,000 条日志、8 起服务事件和 178,939 次电商 HTTP 请求。浏览器支持定位流量高峰、试算连接中断对统计口径的影响和本机报告比对。所有公开样本均排除在生产验收之外。
+
+安装项目依赖后，从项目根运行 `python -m app.evaluation.public_http` 即可完全离线验证电商状态码统计。[数据来自 Grzegorz Chodak](https://zenodo.org/records/18895701)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注来源并只保留分钟计数。下列命令用于另外三类公开数据。首次下载前请阅读[来源与用途限制](docs/public-signals.md#来源与用途限制)，尤其是 Loghub 的研究和学术用途条款。
+
+```powershell
+python -m app.evaluation.public_signals fetch --frozen-history
+python -m app.evaluation.public_signals run --frozen-history --verify static/public-signals-v1.json
+```
+
+管理员在“业务接入”可按服务检查同一周期从消息发布、诊断到恢复和复盘的记录。在“容量压测”选择本机、隔离容器或授权预生产的 JSON 文件，可分阶段核对每个实例的吞吐、延迟和错误。在“故障评测 → 公开事故”可比较检索和本地模型，查看运营方复盘。企业验收只使用有生产来源、经独立复核的自有事故。
+
+[第四阶段大纲与验收](docs/phase-four.md) · [来源配置示例](config/business_sources.example.json) · [离线评分协议](docs/field-scoring.md)
+
+[第三阶段大纲与验收](docs/phase-three.md) · [生产诊断](docs/production-diagnosis.md) · [多实例部署](docs/high-availability.md)
+
+[第二阶段大纲](docs/phase-two.md) · [容量和故障演练](docs/pilot-drills.md) · [合成回放与对照](docs/replay-and-comparison.md)
+
+默认目录仅登记平台自身。请按[示例](config/service_catalog.example.json)接入经过授权的业务数据。企业登录和团队隔离默认关闭。团队模式下服务受限的账号只能访问授权范围内的监控、自动任务、交接及复盘，部署级管理员和受信机器凭据保留全局范围。
+
+## 值班工作台与团队交接
+
+登录后默认打开值班工作台。有全局访问范围的账号可切换到运维助手，原有对话、上传、主动巡检与手动告警诊断入口保留。
+
+1. **筛选任务**。默认展示近 7 天的可见任务。按服务、告警或任务编号搜索，结合级别、来源和跟进状态筛选。点击概览中的执行异常可查看失败、中断和死信任务。列表每 30 秒自动更新，支持关闭自动刷新。
+2. **核查证据**。点击任务查看摘要、完整报告和执行步骤。点击可定位的证据引用展开对应记录。选择“向助手追问”会生成一段可修改的草稿，确认发送后才调用模型。
+3. **认领和交接**。在“值班交接”中认领任务、记录排查进展，换班时释放给下一个值班员。并发编辑冲突会提示刷新并保留当前页面内的备注草稿。人工复核不会自动关闭告警，也不会执行处置。
+4. **跟踪恢复**。Publisher 定期回收执行租约已过期的任务。执行失败时，重试或死信事件与任务状态在同一事务中保存。通过 `oncall_diagnosis_expired_leases` 观察超时积压。
+
+**已有部署升级**请先阅读[部署顺序](docs/diagnosis-recovery.md#部署顺序)。用 `python -m app.services.catalog_schema config/service_catalog.json` 预检实际服务目录。备份并暂停任务接入，核对处置队列和未完成动作后停止旧版 Publisher，排空并停止诊断及处置 Worker。在目标数据库执行 `uv run alembic upgrade head`，确认迁移到 `20261230_0017`。使用同一版本发布 API、Worker 和 Publisher，恢复前检查消费者、工作台、交接和复盘。回退 0017 会清除[先于触发到达的恢复记录](docs/reliability.md#乱序通知)。回退 0016 会丢失业务来源、证据轮次、按来源设置的静默及评测记录。回退 0015 会丢失静默历史、重复通知统计和执行轨迹。回退 0014 会删除复盘表和诊断用量计数，再回退 0013 会删除交接表。降级前请单独导出需保留的记录。
+
+[企业化改造大纲](docs/enterprise-roadmap.md) · [界面设计与验收](docs/interface-design.md) · [工作台查询](docs/diagnosis-workspace.md) · [值班员账号](docs/operators.md) · [值班交接](docs/handoff.md) · [恢复与告警](docs/diagnosis-recovery.md)
+
 ## 无凭据重放与方案对照
 
 想先检查项目行为，可在安装依赖后启动独立演示，无需模型密钥、云日志凭据或 Docker：
@@ -29,7 +81,7 @@ uv run python -m app.evaluation.compare_cli --mode replay --output-dir .runtime/
 
 诊断报告同时保留 Markdown 和结构化 `diagnosis_result`，区分待复核的诊断结论、证据不足、预算耗尽、依赖失败、无活跃告警及旧报告未校验。任务执行结束不代表根因已经确认。升级已有数据库前执行 `uv run alembic upgrade head`；本次新增的结果字段允许旧报告为空。
 
-> 当前交付包含 Windows 单机托管部署与隔离恢复演练。诊断可查询真实 Prometheus 与腾讯云 CLS；处置执行器仅支持 **Dry Run**，重启、扩容和回滚动作均为模拟执行。
+> 当前交付包含 Windows 单机托管、隔离恢复演练和 Kubernetes 多实例模板。诊断可查询 Prometheus 与腾讯云 CLS。处置默认 **Dry Run**，真实通道仅允许在指定无状态服务审批后扩容一个副本，并在满足条件时撤回该次扩容。
 
 ## 解决什么问题
 
@@ -60,7 +112,7 @@ flowchart TB
     API -->|读取持久事件 / SSE| User
     Agent -->|ActionIntent| Policy["Policy / 审批 / 审计"]
     Policy --> PG
-    Policy -->|授权动作经独立队列投递| DryRun["Remediation Worker / Dry Run"]
+    Policy -->|授权动作经独立队列投递| DryRun["Remediation Worker · 默认演练"]
 ```
 
 **一次自动诊断：** Prometheus 告警经 Alertmanager 进入 API，任务与 Outbox 先落库；Publisher 投递消息后，Worker 领取执行租约并运行诊断。过程事件持续写入 PostgreSQL，前端按游标订阅。暂时失败进入重试，耗尽重试进入死信；处置提案独立经过证据与授权检查。
@@ -77,7 +129,7 @@ flowchart TB
 | 浏览器断线后重复创建任务或丢失进度 | `Idempotency-Key` 创建任务，`Last-Event-ID / after_id` 恢复订阅；前端事件去重、终态防回退、账号切换清理状态 | [任务 API](app/api/aiops.py)、[前端重连](static/diagnosis-stream.js) |
 | 停机、备份与发布时仍有任务写入 | 维护准入与排空后再停写；冷备恢复使用新建隔离资源；应用发布绑定不可变代码包和 Worker 镜像，回滚前检查 schema 兼容性 | [运行保障](oncall_ops/)、[操作手册](docs/windows-operations.md) |
 
-处置控制链为 `意图 → 证据冻结 → Policy → 按模式审批 → 执行 → 验证 → 必要时最多一次回滚`。Agent 不持有基础设施写凭证，机器 API Key 不能批准处置；当前所有执行与验证均由 Dry Run adapter 模拟。
+处置控制链为 `意图 → 证据冻结 → Policy → 按模式审批 → 执行 → 验证 → 必要时最多一次回滚`。Agent 不持有基础设施写凭证，机器 API Key 不能批准处置。真实执行需要显式启用受控 HTTPS 适配器、审批模式、服务白名单与独立凭据，接入方式见[受控扩容手册](docs/controlled-remediation.md)。
 
 ## 快速开始
 
@@ -103,6 +155,8 @@ uv run python app/local_env.py --env-file .env --provision-infrastructure
 
 旧版本地环境若仍使用 PostgreSQL、RabbitMQ 或 MinIO 默认凭据，不要直接改 `.env`，也不要启动托管服务。先冷备数据卷，再按对应服务的恢复流程离线迁移凭据；当前版本会拒绝弱凭据启动，且不提供无法保证掉电恢复的在线轮换命令。
 
+新建环境使用模板中的 `ONCALL_MINIO_IMAGE` 固定镜像摘要。已有配置缺少该字段时，Compose 保留原服务版本以避免直接更改数据卷。若旧镜像拉取失败，先确认是否存在旧卷，再按[存储镜像与恢复验证](docs/development.md#存储镜像与恢复验证)处理。启用 CLS 日志落盘后，Windows 快速启动和托管启动都会验证本机与 Worker 的日志目录可双向读写。
+
 托管入口会启动数据服务、执行首次迁移、启动 Worker/Publisher、监控栈和原生 API/MCP，并检查就绪状态。运行后可上传 `aiops-docs/` 中的示例文档；为业务服务配置指标与日志映射时，编辑 [服务目录](config/service_catalog.json)。
 
 | 入口 | 地址 / 命令 |
@@ -118,7 +172,15 @@ Linux/macOS 开发启动、单组件排查及测试环境准备见 [开发指南
 
 ## 质量与验证
 
-以下为 **2026-10-25 本地验收快照**，用于说明验证范围；GitHub Actions 的最新执行结果见 [CI](https://github.com/relievedkk/ai-oncall-diagnosis-platform/actions)。
+**当前发布基线**。在短路径测试目录下，最近一次全量 Python 回归为 2277 passed、2 failed、83 skipped，Node 回归 83 passed。仅剩两项 Windows ACL 检查受当前受限沙箱权限影响，数据库、Docker 和真实外部依赖用例仍按门控跳过。当前环境未运行完整依赖栈时，迁移当前状态和真实链路不能视为已验收。发布前请以 [生产就绪清单](docs/production-readiness.md) 和 `python scripts/release_preflight.py --strict --live` 的结果为准。
+
+**2026-12-29 第三阶段本地验收**。PostgreSQL 16 隔离库全量回归通过 1551 项，跳过 11 项。收紧处置证据绑定后，相关回归 611 项通过，与全量用例存在重叠。Node 测试通过 47 项。Chrome 验证了临时静默、解除静默、服务目标、执行链路、演练审批与团队隔离。合成回放仍为 113/120 条规则满足。详见[验收边界与复验顺序](docs/phase-three.md)。
+
+**2026-12-29 第二阶段本地验收**。在 Windows、Python 3.13、PostgreSQL 16 隔离库中，1446 项 Python 测试通过、11 项跳过。45 项 Node 测试通过。Chrome 通过本地 ASGI 测试通道使用实际账号会话及模拟 Prometheus 采样。已验证团队筛选、版本冲突、复盘回放、导出和质量回查。企业身份源、付费模型、Milvus 与真实队列的联调仍需在预生产环境完成。12 组合成双策略回放的 120 条规则满足 113 条，未满足项涉及无告警、缺失日志和反证覆盖。规则统计不衡量真实根因准确率。
+
+**2026-12-29 值班工作台本地验收**。Windows、Python 3.13 和隔离的 PostgreSQL 16 环境中，Python 回归 1395 项通过、11 项跳过。跳过项涉及平台权限、可选外部依赖与实验归档。Node 前端回归 37 项全部通过。使用合成任务在 Chrome 中验证了双账号交接冲突、证据定位、追问草稿和移动端布局，完成迁移升级、回退和再升级。未在本轮重跑 Docker 故障演练、真实消息队列与模型联调。
+
+以下保留 **2026-10-25 历史验收快照**。GitHub Actions 的最新执行结果见 [CI](https://github.com/relievedkk/ai-oncall-diagnosis-platform/actions)。
 
 | 验证项 | 结果与范围 |
 | --- | --- |
@@ -168,9 +230,9 @@ tests/                # Python 与 Node 回归
 
 ## 交付范围与后续工作
 
-当前交付为 **Windows 单机运行与演练方案**：已具备持久任务、控制边界和运行保障，尚无跨主机高可用、生产规模容量与 SLO 验收，也未提供 Kubernetes / 云平台真实写入 adapter。
+第四阶段已提供业务来源接收器、容量压测工具和经独立复核的故障评测流程。业务入口默认关闭，先配置服务目录和 `BUSINESS_SOURCES_PATH`，使用独立令牌在预生产完成影子校验。当前验证使用隔离数据库、合成样本和浏览器。生产容量、业务效果、跨主机容灾和外部控制端仍需在获授权的环境实测。
 
-- **生产接入**：完成真实处置 adapter 的最小权限、威胁模型及回滚验收；在此前保持 Dry Run。
+- **生产接入**需验证 HTTPS 控制端的最小权限、幂等以及回滚。验收前保持 Dry Run。
 - **运行环境**：接入异机故障通知、异地加密备份与高可用组件；在脱敏业务数据副本上验证恢复与 schema 兼容。
 - **容量与质量**：按实际工作负载压测、制定 SLO，积累人工标注的真实故障样本。当前没有宣称生产使用规模、MTTR 改善或根因准确率。
 

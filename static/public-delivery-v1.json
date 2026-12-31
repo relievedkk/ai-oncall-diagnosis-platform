@@ -1,0 +1,23 @@
+{
+  "broker_deliveries": 94,
+  "completed": 93,
+  "cycles": 93,
+  "digest": "6a280fdc1570f7cda7402199e4167ae83a934765aa7163f5c5c9495cfa6ec0ba",
+  "duplicate_ignored": 1,
+  "model_calls": 0,
+  "notifications": 465,
+  "production_eligible": false,
+  "projection_sha256": "07ed4a464ad90d06b1b6ebc8fbbdc2786dddb102763558663bd2ed90ef1ea8ac",
+  "published": 93,
+  "reclaimed": 20,
+  "recovery_first": 33,
+  "remaining": 0,
+  "reports": 93,
+  "routes": {
+    "critical": 27,
+    "default": 66
+  },
+  "schema": "public-delivery-v1",
+  "scope": "public",
+  "workflow": "offline-fixture"
+}

@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Never
 from uuid import uuid4
 
 from celery import Task
+from celery.exceptions import Reject
 from loguru import logger
+from app.core.operation_trace import delivery_parent, verified_parent
 
 from app.celery_app import celery_app
 from app.config import config
-from app.repositories.diagnosis import DiagnosisLeaseLostError, diagnosis_repository
+from app.repositories.diagnosis import (
+    DiagnosisClaimUnavailableError,
+    DiagnosisLeaseLostError,
+    diagnosis_repository,
+)
 from app.services.diagnosis_runner import (
     DiagnosisBusyError,
     DiagnosisNotFoundError,
@@ -55,53 +62,58 @@ def _run_async(coroutine):
     return _worker_loop.run_until_complete(coroutine)
 
 
+def _retry_persistence(task: Task, error: Exception) -> Never:
+    retries = int(task.request.retries or 0)
+    if retries >= config.diagnosis_delivery_max_retries:
+        # No database is available to confirm ownership or store a new Outbox
+        # record. Avoid both a final ACK and a hot reject/redeliver loop.
+        logger.error("Diagnosis persistence unavailable after {} delivery retries", retries)
+        time.sleep(min(60, max(1, config.celery_task_soft_time_limit // 2)))
+        raise Reject("diagnosis persistence unavailable", requeue=True) from error
+    countdown = min(300, 10 * (2 ** min(5, retries)))
+    raise task.retry(
+        exc=error, countdown=countdown, max_retries=config.diagnosis_delivery_max_retries
+    ) from error
+
+
 @celery_app.task(
     bind=True,
     name="app.tasks.diagnosis.run_diagnosis",
     acks_late=True,
     reject_on_worker_lost=True,
-    max_retries=config.celery_task_max_retries,
+    max_retries=config.diagnosis_delivery_max_retries,
 )
 def run_diagnosis(self: Task, diagnosis_id: str) -> str:
     """Execute one idempotent diagnosis; PostgreSQL remains the source of truth."""
     task_id = str(self.request.id or diagnosis_id)
     worker_name = str(self.request.hostname or "celery-worker")
     execution_token = uuid4().hex
+    token = delivery_parent.set(verified_parent(diagnosis_id, getattr(self.request, "headers", None)))
     try:
         return _run_async(_runner.run(
             diagnosis_id, task_id, worker_name, execution_token=execution_token, retry_managed=True
         ))
+    except DiagnosisClaimUnavailableError as exc:
+        _retry_persistence(self, exc)
     except DiagnosisLeaseLostError:
         return "lease_lost"
     except DiagnosisNotFoundError:
         logger.error("Discarding task for missing diagnosis: {}", diagnosis_id)
         return "missing"
-    except DiagnosisBusyError as exc:
-        countdown = max(5, min(config.diagnosis_lease_seconds, 60))
-        raise self.retry(exc=exc, countdown=countdown) from exc
+    except DiagnosisBusyError:
+        # A live owner or the bounded lease sweeper is responsible for this job.
+        return "busy"
     except Exception as exc:
-        retries = int(self.request.retries or 0)
-        if retries >= config.celery_task_max_retries:
-            error = str(exc)
-            try:
-                _run_async(diagnosis_repository.mark_dead_lettered(
-                    diagnosis_id, error, execution_token=execution_token
-                ))
-            except DiagnosisLeaseLostError:
-                return "lease_lost"
-            try:
-                publish_dead_letter(diagnosis_id, error, retries)
-            except Exception:
-                logger.exception(
-                    "Failed to publish dead-letter envelope for diagnosis {}",
-                    diagnosis_id,
-                )
-            raise
         try:
+            # The repository commits either a delayed retry or a dead letter
+            # together with the state change. Never publish a second retry here.
             _run_async(diagnosis_repository.prepare_retry(
                 diagnosis_id, str(exc), execution_token=execution_token
             ))
         except DiagnosisLeaseLostError:
             return "lease_lost"
-        countdown = min(300, 10 * (2**retries))
-        raise self.retry(exc=exc, countdown=countdown) from exc
+        except Exception as persistence_error:
+            _retry_persistence(self, persistence_error)
+        return "failure_recorded"
+    finally:
+        delivery_parent.reset(token)

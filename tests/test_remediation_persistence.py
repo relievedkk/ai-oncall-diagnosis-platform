@@ -7,8 +7,10 @@ import pytest
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.db.models import DiagnosisJob, OutboxEvent, RemediationAction
+from app.config import config
+from app.db.models import DiagnosisJob, DiagnosisReport, OutboxEvent, RemediationAction, User
 from app.harness.contracts import GatewayEvent
+from app.harness.scale_control import LIVE_REASON
 from app.repositories.remediation import SQLAlchemyRemediationRepository
 from app.services.remediation_service import RemediationConflict, RemediationService
 
@@ -355,3 +357,112 @@ async def test_postgres_approval_rechecks_frozen_snapshot(postgres_repository):
     assert await repository.decide(action["id"], "approve", "operator", now) == "expired"
     async with sessions() as session:
         assert await session.scalar(select(OutboxEvent).where(OutboxEvent.diagnosis_id == diagnosis_id)) is None
+
+
+@pytest.mark.asyncio
+async def test_control_authorization_tracks_roles_and_live_incident(
+    postgres_repository, monkeypatch
+):
+    repository, sessions, diagnosis_id = postgres_repository
+    monkeypatch.setattr(config, "team_isolation_enabled", False)
+    actor = User(
+        username=f"test-{uuid4()}", display_name="Test", password_hash="disabled", role="operator"
+    )
+    async with sessions.begin() as session:
+        session.add(actor)
+    try:
+        report = {
+            "outcome": "diagnosed",
+            "diagnosis_complete": True,
+            "root_cause_service": "orders",
+            "cause_evidence_refs": ["metric-1"],
+            "validation_issues": [],
+        }
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.status = "running"
+            job.execution_token = "lease-token"
+            job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=1)
+            job.attempt_count = 1
+            session.add(
+                DiagnosisReport(
+                    diagnosis_id=diagnosis_id, content="capacity", structured_result=report
+                )
+            )
+        draft = values(
+            diagnosis_id,
+            status="awaiting_approval",
+            action_type="scale_out",
+            policy_decision="require_approval",
+            policy_reason=LIVE_REASON,
+            intent_payload={
+                "action_type": "scale_out",
+                "service_name": "orders",
+                "reason": "capacity",
+                "replicas_delta": 1,
+            },
+        )
+        draft["evidence_snapshot"][0].update(evidence_type="metric", baseline=3)
+        draft["evidence_snapshot"][1]["evidence_ref"] = "metric-1"
+        action, _ = await repository.create(draft, enqueue=False, execution_token="lease-token")
+        binding = action["evidence_snapshot"][0]
+        assert binding["diagnosis_attempt"] == 1
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.status = "completed"
+
+        async def authorized():
+            return await repository.control_authorized(diagnosis_id, "orders", actor.id, binding)
+
+        assert not await authorized()
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.trigger = "alertmanager"
+        assert await authorized()
+        assert not await repository.control_authorized(diagnosis_id, "billing", actor.id, binding)
+        assert not await repository.control_authorized(diagnosis_id, "orders", actor.id, {})
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.ingest_source = "staging-orders"
+            job.ingest_environment = "staging"
+            job.ingest_revision = "a" * 64
+        assert not await authorized()
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.ingest_source = "production-orders"
+            job.ingest_environment = "production"
+        assert await authorized()
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.attempt_count = 2
+        assert not await authorized()
+        assert not await repository.control_authorized(
+            diagnosis_id,
+            "orders",
+            actor.id,
+            binding,
+            recovery=True,
+        )
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.attempt_count = 1
+            source = await session.get(DiagnosisReport, diagnosis_id)
+            source.structured_result = {**report, "summary": "changed"}
+        assert not await authorized()
+        async with sessions.begin() as session:
+            source = await session.get(DiagnosisReport, diagnosis_id)
+            source.structured_result = report
+        assert await authorized()
+        monkeypatch.setattr(config, "team_isolation_enabled", True)
+        assert not await authorized()
+        async with sessions.begin() as session:
+            user = await session.get(User, actor.id)
+            user.role = "admin"
+        assert await authorized()
+        async with sessions.begin() as session:
+            job = await session.get(DiagnosisJob, diagnosis_id)
+            job.resolved_at = datetime.now(UTC)
+        assert not await authorized()
+    finally:
+        async with sessions.begin() as session:
+            await session.execute(delete(User).where(User.id == actor.id))

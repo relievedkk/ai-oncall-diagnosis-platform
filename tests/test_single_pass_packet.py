@@ -181,8 +181,8 @@ def test_large_development_packets_keep_all_material_values_without_reading_labe
     from app.evaluation.single_pass_hypotheses import collect_evidence
 
     root = Path(".runtime/rcaeval/heldout-18-v1/tasks")
-    if not (root / case_id).is_dir():
-        pytest.skip("optional recorded development telemetry is not installed")
+    if not (root / case_id).is_dir() or not (root / "manifest.json").is_file():
+        pytest.skip("optional recorded development telemetry or its manifest is not installed")
     view = Pilot(root).open(case_id)
     e = collect_evidence(view, telemetry_profile="rcaeval-re2")
     hs = rank_hypotheses(e)

@@ -1,0 +1,302 @@
+.cp-view .cp-status:not(:empty) {
+    color: var(--red-text);
+    background: var(--red-soft);
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    border-radius: var(--button-radius);
+}
+.cp-status:empty {
+    display: none;
+}
+.cp-drop {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 7px;
+    background: var(--bg-cell);
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    padding: 30px;
+    color: var(--label);
+    font-size: var(--body);
+    line-height: 1.65;
+    text-align: center;
+}
+.cp-drop:hover,
+.cp-view.cp-drag .cp-drop {
+    border-color: var(--accent-text);
+    background: var(--bg-hover);
+}
+.cp-view.cp-drag .cp-content {
+    outline: 2px dashed var(--accent-text);
+    outline-offset: 4px;
+}
+.cp-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 25px;
+    line-height: 1;
+    border-radius: 14px;
+}
+.cp-scope {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 14px 4px;
+    color: var(--label-2);
+    font-size: var(--footnote);
+    line-height: 1.7;
+}
+.cp-scope strong {
+    flex: none;
+    color: var(--label);
+}
+.cp-cli {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: center;
+    background: var(--bg-inset);
+    padding: 12px;
+    border-radius: var(--button-radius);
+}
+.cp-cli code {
+    min-width: 0;
+    white-space: pre-wrap;
+    user-select: all;
+    font: var(--footnote) / 1.65 var(--mono);
+    color: var(--label);
+}
+.cp-cli button {
+    flex: none;
+}
+.cp-guide .op-note {
+    font-size: var(--subhead);
+    color: var(--label-2);
+}
+.cp-chart {
+    gap: 10px;
+}
+.cp-phase {
+    border-top: 1px solid var(--separator);
+    font-size: var(--subhead);
+}
+.cp-pass,
+.cp-fail {
+    border-radius: 6px;
+    font-size: var(--footnote);
+    font-weight: 550;
+    padding: 4px 8px;
+    width: fit-content;
+    line-height: 1.5;
+}
+.cp-pass {
+    color: var(--green-text);
+    background: var(--green-soft);
+}
+.cp-fail {
+    color: var(--red-text);
+    background: var(--red-soft);
+}
+.cp-stage {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1.1fr 1.8fr 1fr 0.9fr 0.6fr auto;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 5px;
+    cursor: pointer;
+}
+.cp-stage::-webkit-details-marker {
+    display: none;
+}
+.cp-stage:hover,
+.cp-context summary:hover {
+    color: var(--accent-text);
+}
+.cp-stage:after {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    margin: 0 5px 3px 0;
+}
+.cp-phase[open] .cp-stage:after {
+    transform: rotate(225deg);
+    margin-top: 4px;
+}
+.cp-throughput {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+.cp-view progress {
+    appearance: none;
+    min-width: 0;
+    width: 100%;
+    height: 7px;
+    border: 0;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--bg-inset);
+    accent-color: var(--accent-text);
+}
+.cp-view progress::-webkit-progress-bar {
+    background: var(--bg-inset);
+}
+.cp-view progress::-webkit-progress-value {
+    background: var(--accent);
+    border-radius: 7px;
+}
+.cp-view progress.cp-warn::-webkit-progress-value {
+    background: var(--gold);
+}
+.cp-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    background: var(--bg-inset);
+    border: 1px solid var(--separator);
+    border-radius: 10px;
+    padding: 14px;
+}
+.cp-delta {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    padding: 9px;
+    border-radius: 6px;
+}
+.cp-routes {
+    background: var(--bg-cell);
+    border-radius: var(--button-radius);
+    border: 1px solid var(--separator);
+}
+.cp-route {
+    display: grid;
+    grid-template-columns: 1.1fr 0.75fr 0.8fr 1.7fr 0.8fr 0.75fr;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    line-height: 1.5;
+}
+.cp-route + .cp-route {
+    border-top: 1px solid var(--separator);
+}
+.cp-routes > .op-row {
+    background: var(--accent-soft);
+    color: var(--label);
+    padding: 10px 14px;
+    line-height: 1.5;
+}
+.cp-routes > .op-row > .op-note {
+    font-size: var(--footnote);
+}
+.cp-route b {
+    font-weight: 550;
+}
+.cp-head {
+    color: var(--label-2);
+    font-size: var(--footnote);
+}
+.cp-value {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.cp-value progress {
+    flex: 1;
+}
+.cp-danger {
+    color: var(--gold-text);
+}
+.cp-mobile {
+    display: none;
+}
+.cp-context summary {
+    cursor: pointer;
+    font-size: var(--body);
+    font-weight: 550;
+}
+.cp-context[open] > * + * {
+    margin-top: 10px;
+}
+@media (max-width: 1020px) {
+    .cp-stage {
+        grid-template-columns: 1fr 1.3fr auto auto;
+        gap: 10px;
+    }
+    .cp-stage > .cp-pass,
+    .cp-stage > .cp-fail {
+        grid-column: 3;
+        grid-row: 1;
+    }
+    .cp-stage:after {
+        grid-column: 4;
+        grid-row: 1;
+    }
+    .cp-route {
+        gap: 6px;
+        padding: 10px 9px;
+    }
+}
+@media (max-width: 680px), (min-width: 900px) and (max-width: 915px) {
+    .cp-cli,
+    .cp-scope {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .cp-drop {
+        padding: 20px 12px;
+    }
+    .cp-view .op-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cp-stage {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 9px;
+    }
+    .cp-stage > .cp-pass,
+    .cp-stage > .cp-fail {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .cp-stage:after {
+        grid-column: 3;
+        grid-row: 1;
+    }
+    .cp-throughput {
+        grid-column: 1/-1;
+    }
+    .cp-stage > span:nth-child(4) {
+        grid-column: 2/-1;
+    }
+    .cp-route {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        font-size: var(--footnote);
+    }
+    .cp-route b {
+        font-size: var(--subhead);
+    }
+    .cp-detail {
+        padding: 10px;
+    }
+    .cp-mobile {
+        display: inline;
+        color: var(--label-2);
+    }
+    .cp-head {
+        display: none;
+    }
+}

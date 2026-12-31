@@ -4,10 +4,13 @@ from celery import Celery
 from kombu import Exchange, Queue
 
 from app.config import config
-from app.utils import logger as _logging_setup  # noqa: F401
 from app.harness.gateway import validate_remediation_adapter
+from app.harness.scale_control import LIVE_ADAPTER, control_token
+from app.utils import logger as _logging_setup  # noqa: F401
 
 validate_remediation_adapter()
+if config.remediation_adapter == LIVE_ADAPTER and config.remediation_mode == "assisted":
+    control_token()
 
 remediation_exchange = Exchange("diagnosis", type="topic", durable=True)
 celery_app = Celery(

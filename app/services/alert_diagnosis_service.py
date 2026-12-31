@@ -8,17 +8,19 @@ import json
 import re
 import uuid
 from collections.abc import AsyncGenerator
+from functools import cached_property
 from typing import Any
 
 from app.config import config
 from app.core.data_safety import redact_sensitive
-from app.models.alerts import AlertmanagerAlert, AlertmanagerWebhook, canonical_alert_timestamp
+from app.core.metrics import DIAGNOSIS_POLL_SECONDS, DIAGNOSIS_SUBSCRIBERS
+from app.models.alerts import AlertmanagerAlert, AlertmanagerWebhook, alert_event_key
 from app.repositories.diagnosis import (
     DiagnosisRepository,
     InMemoryDiagnosisRepository,
     diagnosis_repository,
 )
-from app.services.diagnosis_runner import DiagnosisRunner, build_alert_task
+from app.services.business_sources import Binding
 from app.services.service_catalog import service_catalog
 
 
@@ -91,20 +93,16 @@ class AlertDiagnosisService:
     ) -> None:
         self.repository = repository or InMemoryDiagnosisRepository()
         self.inline_worker = repository is None if inline_worker is None else inline_worker
-        self.runner = DiagnosisRunner(self.repository)
         self._tasks: set[asyncio.Task[Any]] = set()
 
-    @staticmethod
-    def _event_key(alert: AlertmanagerAlert) -> str:
-        starts_at = canonical_alert_timestamp(alert.starts_at)
-        if alert.fingerprint:
-            return f"{alert.fingerprint}:{starts_at}"
-        canonical = json.dumps(
-            {"labels": alert.labels, "startsAt": starts_at},
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    @cached_property
+    def runner(self):
+        # Receiving or replaying webhooks should not construct a model client.
+        from app.services.diagnosis_runner import DiagnosisRunner
+
+        return DiagnosisRunner(self.repository)
+
+    _event_key = staticmethod(alert_event_key)
 
     @staticmethod
     def _diagnosis_id(event_key: str) -> str:
@@ -112,6 +110,8 @@ class AlertDiagnosisService:
 
     @staticmethod
     def build_task(alert: AlertmanagerAlert, service_name: str, service: dict[str, Any]) -> str:
+        from app.services.diagnosis_runner import build_alert_task
+
         return build_alert_task(alert, service_name, service)
 
     @staticmethod
@@ -120,7 +120,9 @@ class AlertDiagnosisService:
             return config.celery_critical_queue
         return config.celery_default_queue
 
-    async def handle_webhook(self, payload: AlertmanagerWebhook) -> list[str]:
+    async def handle_webhook(
+        self, payload: AlertmanagerWebhook, *, source: Binding | None = None
+    ) -> list[str]:
         # Revalidate the complete batch even for internal/model_construct callers.
         # No resolve, queue write, or worker launch may precede this boundary.
         payload = AlertmanagerWebhook.model_validate(payload.model_dump(by_alias=True))
@@ -128,26 +130,45 @@ class AlertDiagnosisService:
         for alert in payload.alerts:
             if alert.labels.get("oncall_route") == "operations":
                 continue  # Never amplify an operational backlog/failure with more model work.
+            event_key = self._event_key(alert)
+            if source:
+                # Neither the legacy fingerprint:time nor the legacy hex digest format
+                # can collide with this namespace. Revision is deliberately excluded
+                # so that rollouts, token rotation and drain still resolve old periods.
+                scope = [source.name, source.environment, alert.labels["service"],
+                         alert.labels["alertname"], event_key]
+                event_key = "source-" + hashlib.sha256(json.dumps(scope).encode()).hexdigest()
             if alert.status == "resolved":
-                await self.repository.mark_resolved(alert)
+                if source:
+                    await self.repository.mark_resolved(alert, source=source.name, event_key=event_key)
+                else:
+                    await self.repository.mark_resolved(alert)
                 continue
 
-            event_key = self._event_key(alert)
             diagnosis_id = self._diagnosis_id(event_key)
-            service_name, _ = service_catalog.resolve(alert.labels)
+            if source:
+                service_name = alert.labels["service"]  # Canonical, bound in the preflight.
+            else:
+                service_name, _ = service_catalog.resolve(alert.labels)
             queue_name = self._queue_for_severity(alert.labels.get("severity"))
+            stored_alert = alert.model_dump(by_alias=True)
+            if source:
+                stored_alert["catalog_binding"] = source.mappings[service_name]
             job, created = await self.repository.create_or_get_job_and_enqueue(
                 {
                     "diagnosis_id": diagnosis_id,
                     "event_key": event_key,
                     "fingerprint": alert.fingerprint,
+                    "ingest_source": source.name if source else None,
+                    "ingest_environment": source.environment if source else None,
+                    "ingest_revision": source.revision if source else None,
                     "trigger": "alertmanager",
                     "status": "queued",
                     "alert_status": "firing",
                     "service": service_name,
                     "alert_name": alert.labels.get("alertname"),
                     "severity": alert.labels.get("severity"),
-                    "alert": alert.model_dump(by_alias=True),
+                    "alert": stored_alert,
                 },
                 queue_name,
             )
@@ -220,13 +241,21 @@ class AlertDiagnosisService:
     async def stream_job(
         self, diagnosis_id: str, after_id: int | str = 0,
     ) -> AsyncGenerator[dict[str, Any], None]:
+        with DIAGNOSIS_SUBSCRIBERS.track_inprogress():
+            async for event in self._read_stream(diagnosis_id, after_id):
+                yield event
+
+    async def _read_stream(
+        self, diagnosis_id: str, after_id: int | str,
+    ) -> AsyncGenerator[dict[str, Any], None]:
         cursor = parse_stream_cursor(after_id)
         terminal_cursor = cursor if isinstance(cursor, str) else None
         after_id = cursor if isinstance(cursor, int) else 0
         completion = None
         latest_error = None
         while True:
-            job = await self.repository.get_job_stream(diagnosis_id, after_id=after_id, limit=100)
+            with DIAGNOSIS_POLL_SECONDS.time():
+                job = await self.repository.get_job_stream(diagnosis_id, after_id=after_id, limit=100)
             if job is None:
                 yield {
                     "type": "error",

@@ -11,11 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ASSETS = Path(__file__).resolve().parents[2] / "static" / "demo"
+ASSETS = Path(__file__).resolve().parents[2] / "static"
 ROUTES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/demo/app.js": ("app.js", "text/javascript; charset=utf-8"),
-    "/demo/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/": ("demo/index.html", "text/html; charset=utf-8"),
+    "/demo/app.js": ("demo/app.js", "text/javascript; charset=utf-8"),
+    "/demo/style.css": ("demo/style.css", "text/css; charset=utf-8"),
+    "/demo/interface.css": ("interface.css", "text/css; charset=utf-8"),
 }
 CASE_ID = re.compile(r"[A-Za-z0-9_-]{1,80}\Z")
 

@@ -15,11 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import aiops, alerts, auth, chat, debug, feedback, file, health, metrics, remediation
+from app.api import aiops, alerts, auth, chat, debug, feedback, file, handoff, health, metrics, remediation
+from app.api import business_sources, field, knowledge, observability, operations, public_data, reviews
 from app.config import config
 from app.core.auth import ApiKeyMiddleware, validate_security_configuration
 from app.core.checkpoint import checkpoint_manager
 from app.core.maintenance import MaintenanceMiddleware
+from app.core.fleet_identity import FleetIdentityMiddleware
 from app.core.metrics import prometheus_http_middleware
 from app.core.milvus_client import milvus_manager
 from app.core.model_protection import ModelAdmissionMiddleware
@@ -32,6 +34,7 @@ from app.db.session import database_manager
 from app.services.alert_diagnosis_service import alert_diagnosis_service
 from app.services.auth_service import auth_service
 from app.services.queue_observer import queue_observer
+from app.services.public_data_monitor import public_data_monitor
 
 
 @asynccontextmanager
@@ -62,6 +65,7 @@ async def lifespan(app: FastAPI):
     logger.info("✅ Milvus 连接成功")
 
     await queue_observer.start()
+    await public_data_monitor.start()
 
     logger.info("=" * 60)
 
@@ -71,6 +75,7 @@ async def lifespan(app: FastAPI):
     await alert_diagnosis_service.shutdown()
     await auth_service.shutdown()
     await queue_observer.stop()
+    await public_data_monitor.stop()
     await checkpoint_manager.close()
     logger.info("🔌 正在关闭 Milvus 连接...")
     milvus_manager.close()
@@ -91,6 +96,7 @@ app = FastAPI(
 
 # Record real request rate, status, and latency for Prometheus alerting.
 app.middleware("http")(prometheus_http_middleware)
+app.add_middleware(FleetIdentityMiddleware)
 
 # 配置中间件
 # 注册顺序：后注册者先执行（Starlette 栈式）。CORS 最外层处理预检，ApiKey 次之校验受保护路由
@@ -133,6 +139,14 @@ app.include_router(feedback.router, prefix="/api", tags=["使用反馈"])
 app.include_router(file.router, prefix="/api", tags=["文件管理"])
 app.include_router(aiops.router, prefix="/api", tags=["AIOps智能运维"])
 app.include_router(alerts.router, prefix="/api", tags=["Alertmanager"])
+app.include_router(handoff.router, prefix="/api", tags=["值班交接"])
+app.include_router(reviews.router, prefix="/api", tags=["故障复盘与质量分析"])
+app.include_router(operations.router, prefix="/api", tags=["告警聚合与可靠性"])
+app.include_router(business_sources.router, prefix="/api", tags=["业务来源"])
+app.include_router(public_data.router, prefix="/api", tags=["公开数据检测"])
+app.include_router(field.router, prefix="/api", tags=["业务接入统计与故障评测"])
+app.include_router(knowledge.router, prefix="/api", tags=["知识管理"])
+app.include_router(observability.router, prefix="/api", tags=["服务监控与拓扑"])
 app.include_router(remediation.router, prefix="/api", tags=["生产处置"])
 app.include_router(debug.router, prefix="/api", tags=["本地故障注入"])
 

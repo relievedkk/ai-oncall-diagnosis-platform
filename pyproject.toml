@@ -18,7 +18,8 @@ dependencies = [
     "psycopg[binary]>=3.2.0,<4.0.0",
     "dashscope>=1.14.0",
     "openai>=1.10.0",
-    "pymilvus>=2.3.5",
+    # Keep the collection ORM until the knowledge store uses the MilvusClient API.
+    "pymilvus>=2.3.5,<3.1",
     "pydantic>=2.5.0,<3.0.0",
     "pydantic-settings>=2.1.0",
     "prometheus-client>=0.20.0",
@@ -28,6 +29,8 @@ dependencies = [
     "aiofiles>=23.2.0",
     "python-multipart>=0.0.6",
     "pwdlib[argon2]>=0.3.0,<1.0.0",
+    "authlib>=1.9.1,<2",
+    "joserfc>=1.7.6,<2",
     "loguru>=0.7.2",
     "python-dotenv>=1.0.0",
     "sqlalchemy[asyncio]>=2.0.36,<3.0.0",
@@ -77,6 +80,9 @@ constraint-dependencies = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*", "mcp_servers*", "oncall_logging*", "oncall_ops*"]
+
+[tool.setuptools.package-data]
+"app.evaluation" = ["public_incidents_v1.json", "public_run_v1.json", "public_signal_sources_v1.json", "public_signal_history_v1.json", "public_http_minutes_v1.json"]
 
 
 
@@ -135,6 +141,7 @@ skip = [".venv", "venv", "__pycache__", "logs"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
+cache_dir = ".runtime/pytest-cache"
 addopts = [
     "-ra",
     "-q",

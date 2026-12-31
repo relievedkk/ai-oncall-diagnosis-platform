@@ -59,6 +59,21 @@ def test_security_configuration_rejects_public_unauthenticated_bind(
         validate_security_configuration()
 
 
+def test_security_configuration_requires_secure_session_cookie_off_loopback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(config, "auth_enabled", True)
+    monkeypatch.setattr(config, "api_key", "a" * 64)
+    monkeypatch.setattr(config, "alertmanager_webhook_token", "b" * 64)
+    monkeypatch.setattr(config, "web_login_enabled", True)
+    monkeypatch.setattr(config, "admin_username", "admin")
+    monkeypatch.setattr(config, "admin_password", "a" * 20)
+    monkeypatch.setattr(config, "host", "0.0.0.0")
+    monkeypatch.setattr(config, "session_cookie_secure", False)
+    with pytest.raises(RuntimeError, match="SESSION_COOKIE_SECURE"):
+        validate_security_configuration()
+
+
 def test_request_size_rate_limit_and_security_headers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "max_request_body_bytes", 4)
     monkeypatch.setattr(config, "rate_limit_enabled", True)

@@ -13,9 +13,10 @@ from langgraph.types import Overwrite
 from loguru import logger
 
 from app.agent.aiops import PlanExecuteState, executor, planner, replanner
-from app.core.checkpoint import checkpoint_manager
-from app.harness.contracts import parse_action_intent
 from app.agent.aiops.runtime import current_runtime
+from app.core.checkpoint import checkpoint_manager
+from app.core.production_evidence import permits_proposal
+from app.harness.contracts import parse_action_intent
 from app.repositories.diagnosis import DiagnosisLeaseLostError
 
 # 节点名称常量
@@ -100,7 +101,12 @@ class AIOpsService:
         return compiled_graph
 
     async def execute(
-        self, user_input: str, session_id: str = "default", *, resume: bool = False
+        self,
+        user_input: str,
+        session_id: str = "default",
+        *,
+        resume: bool = False,
+        manual_scan: bool = False,
     ) -> AsyncGenerator[dict[str, Any], None]:
         """
         执行 Plan-Execute-Replan 流程
@@ -109,6 +115,7 @@ class AIOpsService:
             user_input: 用户的任务描述
             session_id: 会话ID
             resume: 恢复同一任务的检查点；默认启动一次独立诊断
+            manual_scan: 使用仅供手动告警巡检的有界只读计划
 
         Yields:
             Dict[str, Any]: 流式事件
@@ -122,6 +129,7 @@ class AIOpsService:
             # 初始化状态
             initial_state: dict[str, Any] | None = {
                 "input": user_input,
+                "manual_scan": manual_scan,
                 "plan": [],
                 "past_steps": Overwrite([]),
                 "evidence": Overwrite(list(current_runtime().initial_evidence)),
@@ -130,6 +138,8 @@ class AIOpsService:
                 "task_scope": current_runtime().task_scope or session_id,
                 "target_service": current_runtime().target_service,
                 "authority_outcome": "",
+                "tool_stop_reason": "",
+                "tool_guard_events": [],
                 "skipped_steps": [],
                 "termination_reason": "",
                 "remediation": None,
@@ -230,8 +240,8 @@ class AIOpsService:
             raise
         except Exception as e:
             logger.error(f"[会话 {session_id}] 任务执行失败: {e}", exc_info=True)
-            from app.core.data_safety import ModelBudgetExceeded, ModelInputRejected
             from app.agent.aiops.replanner import _partial_result
+            from app.core.data_safety import ModelBudgetExceeded, ModelInputRejected
 
             outcome = (
                 "budget_exhausted"
@@ -262,86 +272,18 @@ class AIOpsService:
         Yields:
             Dict[str, Any]: 诊断过程的流式事件
         """
-        # 使用固定的 AIOps 任务描述
-        from textwrap import dedent
+        from app.agent.aiops.manual import MANUAL_TASK
 
-        aiops_task = dedent(
-            """诊断当前系统是否存在告警，如果存在告警请详细分析告警原因并生成诊断报告，诊断报告输出格式要求：
-                ```
-                # 告警分析报告
-
-                ---
-
-                ## 📋 活跃告警清单
-
-                | 告警名称 | 级别 | 目标服务 | 首次触发时间 | 最新触发时间 | 状态 |
-                |---------|------|----------|-------------|-------------|------|
-                | [告警1名称] | [级别] | [服务名] | [时间] | [时间] | 活跃 |
-                | [告警2名称] | [级别] | [服务名] | [时间] | [时间] | 活跃 |
-
-                ---
-
-                ## 🔍 告警根因分析1 - [告警名称]
-
-                ### 告警详情
-                - **告警级别**: [级别]
-                - **受影响服务**: [服务名]
-                - **持续时间**: [X分钟]
-
-                ### 症状描述
-                [根据监控指标描述症状]
-
-                ### 日志证据
-                [引用查询到的关键日志]
-
-                ### 根因结论
-                [基于证据得出的根本原因]
-
-                ---
-
-                ## 🛠️ 处理方案执行1 - [告警名称]
-
-                ### 已执行的排查步骤
-                1. [步骤1]
-                2. [步骤2]
-
-                ### 处理建议
-                [给出具体的处理建议]
-
-                ### 预期效果
-                [说明预期的效果]
-
-                ---
-
-                ## 🔍 告警根因分析2 - [告警名称]
-                [如果有第2个告警，重复上述格式]
-
-                ---
-
-                ## 📊 结论
-
-                ### 整体评估
-                [总结所有告警的整体情况]
-
-                ### 关键发现
-                - [发现1]
-                - [发现2]
-
-                ### 后续建议
-                1. [建议1]
-                2. [建议2]
-
-                ### 风险评估
-                [评估当前风险等级和影响范围]
-                ```
-
-                **重要提醒**：
-                - 最终输出必须是纯 Markdown 文本，不要包含 JSON 结构
-                - 所有内容必须基于工具查询的真实数据，严禁编造
-                - 如果某个步骤失败，在结论中如实说明，不要跳过"""
+        runtime = current_runtime()
+        scan = (
+            runtime.context == "production"
+            and not runtime.target_service
+            and not runtime.initial_plan
+            and runtime.tools is None
         )
-
-        async with aclosing(self.execute(aiops_task, session_id, resume=resume)) as events:
+        async with aclosing(
+            self.execute(MANUAL_TASK, session_id, resume=resume, manual_scan=scan)
+        ) as events:
             async for event in events:
                 # 转换事件格式以兼容旧的 API
                 if event.get("type") == "complete":
@@ -391,6 +333,11 @@ class AIOpsService:
                 "result_preview": str(result)[:500],
                 "remaining_steps": len(plan),
                 "tool_evidence": tool_evidence,
+                **(
+                    {"tool_guard_events": state["tool_guard_events"]}
+                    if state.get("tool_guard_events")
+                    else {}
+                ),
             }
         else:
             return {"type": "status", "stage": "executor", "message": "开始执行步骤"}
@@ -432,7 +379,20 @@ class AIOpsService:
                 except (TypeError, ValueError):
                     event["harness_error"] = "invalid_remediation_proposal"
                 else:
-                    event["remediation"] = intent.model_dump(mode="json")
+                    # Old unscoped callers use this formatter for presentation only.
+                    # Worker reports must pass the same gate when resumed from a checkpoint.
+                    runtime = current_runtime()
+                    legacy = not runtime.task_scope and "diagnosis_result" not in state
+                    in_scope = (
+                        not runtime.target_service or runtime.target_service == intent.service_name
+                    )
+                    if in_scope and (
+                        legacy
+                        or permits_proposal(state.get("diagnosis_result"), intent.service_name)
+                    ):
+                        event["remediation"] = intent.model_dump(mode="json")
+                    else:
+                        event["harness_error"] = "remediation_evidence_rejected"
             elif state.get("harness_error"):
                 event["harness_error"] = str(state["harness_error"])[:128]
             return event

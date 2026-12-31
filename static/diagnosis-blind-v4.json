@@ -1,0 +1,136 @@
+{
+  "schema": "oncall.blind.followup.v1",
+  "dataset_id": "bf0dc10871b0c70e59c4c49d3a3e5e0984a8e9375636a3b1e6d17fc66de36a75",
+  "run_sha256": "27587dcf8a0bdbd12403ef2c09dadaab2e4639f1c4c211ab479871099f9d0d6b",
+  "previous_run_sha256": "520ebb78ae954b8044541ba1e95c13ce14ce92db14df0325b8558416b61e59c8",
+  "final_prediction_digest": "f060437e146c03ff28762c7d61a9a73392d7ae5270738ff858585150457a4717",
+  "isolation": {
+    "passed": true,
+    "development_n": 54,
+    "heldout_n": 36,
+    "development_groups": 54,
+    "heldout_groups": 36,
+    "source_case_overlap": 0,
+    "group_overlap": 0,
+    "window_overlap": 0,
+    "heldout_window_overlap": 0,
+    "content_overlap": null,
+    "content_overlap_checked": false,
+    "content_binding_passed": true,
+    "strata_passed": true,
+    "strata_count": 18
+  },
+  "n": 36,
+  "model": "qwen-max",
+  "production_eligible": false,
+  "before": {
+    "states": {
+      "candidate": 26,
+      "supported": 4,
+      "insufficient_evidence": 6
+    },
+    "failure_detail_codes": {},
+    "tokens": 124031,
+    "proposal": {
+      "service": {
+        "n": 24,
+        "d": 36,
+        "rate": 0.6666666666666666
+      },
+      "mechanism": {
+        "n": 15,
+        "d": 36,
+        "rate": 0.4166666666666667
+      },
+      "joint": {
+        "n": 10,
+        "d": 36,
+        "rate": 0.2777777777777778
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "after": {
+    "states": {
+      "insufficient_evidence": 18,
+      "supported": 4,
+      "candidate": 14
+    },
+    "failure_detail_codes": {},
+    "tokens": 137684,
+    "proposal": {
+      "service": {
+        "n": 24,
+        "d": 36,
+        "rate": 0.6666666666666666
+      },
+      "mechanism": {
+        "n": 11,
+        "d": 36,
+        "rate": 0.3055555555555556
+      },
+      "joint": {
+        "n": 9,
+        "d": 36,
+        "rate": 0.25
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "paired": {
+    "service": {
+      "gained": 3,
+      "lost": 3,
+      "delta_pp": 0.0
+    },
+    "mechanism": {
+      "gained": 2,
+      "lost": 6,
+      "delta_pp": -11.11111111111111
+    },
+    "joint": {
+      "gained": 2,
+      "lost": 3,
+      "delta_pp": -2.7777777777777777
+    }
+  },
+  "context_sources": {
+    "top_changed_family": 33,
+    "none": 3
+  },
+  "execution": {
+    "before": {
+      "n": 36,
+      "d": 36,
+      "rate": 1.0
+    },
+    "after": {
+      "n": 36,
+      "d": 36,
+      "rate": 1.0
+    }
+  },
+  "strategy": {
+    "name": "service-first localization with bounded anonymous context",
+    "context_policy": "top_changed_family_per_service_bounded_or_none",
+    "label_access": "post_freeze_scorer_only"
+  }
+}

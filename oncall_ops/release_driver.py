@@ -12,10 +12,16 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from oncall_ops.common import read_env
+from oncall_ops.common import read_env, virtualenv_python
 from oncall_ops.native_health import native_ready, open_http
 from oncall_ops.releases import ReleaseError
 from oncall_ops.runtime import ManagedRuntime
+from oncall_ops.spool_mount import SPOOL_PATH, spool_enabled, verified_spool_mount
+from oncall_ops.worker_catalog import (
+    check_active_catalog,
+    check_image_catalog,
+    check_pinned_catalog,
+)
 
 WORKERS = ['diagnosis-critical-worker', 'diagnosis-default-worker',
            'remediation-worker', 'outbox-publisher']
@@ -41,7 +47,14 @@ class ReleaseDriver:
     def _env(self):
         env_file = self.config_root / '.env'
         values = read_env(env_file) if env_file.exists() else {}
-        return {**values, **os.environ, 'DATA_ROOT': str(self.data_root),
+        ambient = dict(os.environ)
+        # Spool configuration controls a host bind mount.  Accept it from the
+        # selected deployment .env only, so a developer shell or an unrelated
+        # test cannot silently turn on a privileged mount during a release.
+        for key in ('CLS_LOG_SPOOL_ENABLED', SPOOL_PATH):
+            if key not in values:
+                ambient.pop(key, None)
+        return {**values, **ambient, 'DATA_ROOT': str(self.data_root),
                 'CONFIG_ROOT': str(self.config_root),
                 'ONCALL_DATA_ROOT': str(self.data_root), 'ONCALL_CONFIG_ROOT': str(self.config_root),
                 'ALLOWED_INDEX_ROOTS': f'{self.data_root / "uploads"},{self.root / "aiops-docs"}',
@@ -86,6 +99,7 @@ class ReleaseDriver:
             if shared == path or path in shared.parents:
                 raise ReleaseError('Shared data/config roots must be outside release directories')
         env = {**self._env(), 'UV_PROJECT_ENVIRONMENT': str(path / '.venv')}
+        catalog_hash = check_active_catalog(manifest, self.config_root, env)
         self._run([self.uv, 'sync', '--frozen', '--no-dev', '--python', self.python],
                   cwd=path, env=env, timeout=1800)
         # Tags are unique build handles; runtime always receives the immutable image ID.
@@ -95,8 +109,30 @@ class ReleaseDriver:
         image = self._run([self.docker, 'image', 'inspect', '--format', '{{.Id}}', tag])
         if not re.fullmatch(r'sha256:[0-9a-f]{64}', image):
             raise ReleaseError('Worker image inspect did not return an immutable image ID')
-        executable = path / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+        if catalog_hash:
+            check_image_catalog(
+                lambda args, **kw: self._run([self.docker, *args], **kw), image, catalog_hash
+            )
+        executable = virtualenv_python(path)
         return {'python': str(executable), 'worker_image': image}
+
+    def check_installed(self, record, manifest):
+        """Check a rollback installation without fetching or rebuilding anything."""
+        root = Path(record['path']).resolve()
+        executable = virtualenv_python(root)
+        image = record.get('worker_image', '')
+        if (not executable.is_file() or str(executable) != record.get('python')
+                or not isinstance(image, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', image)):
+            raise ReleaseError('Rollback interpreter or immutable image identity is invalid')
+        expected = check_pinned_catalog(record, manifest)
+        if expected:
+            check_image_catalog(
+                lambda args, **kw: self._run([self.docker, *args], **kw), image, expected
+            )
+        else:
+            actual = self._run([self.docker, 'image', 'inspect', '--format', '{{.Id}}', image])
+            if actual != image:
+                raise ReleaseError('Rollback image is not installed')
 
     def pause(self):
         self._pause_snapshot = None
@@ -161,6 +197,15 @@ class ReleaseDriver:
             raise ReleaseError('Release candidate lacks a proven initial drain')
         self._candidate_guard['candidate_image'] = record['worker_image']
         env = {**self._env(), 'ONCALL_WORKER_IMAGE': record['worker_image']}
+        if spool_enabled(env):
+            try:
+                env[SPOOL_PATH] = verified_spool_mount(
+                    self.data_root, record['worker_image'],
+                    lambda args, **kw: self._run([self.docker, *args], env=env, **kw),
+                    configured=env.get(SPOOL_PATH, ''),
+                )
+            except (ValueError, OSError, RuntimeError) as exc:
+                raise ReleaseError('Candidate Worker failed the shared log directory check') from exc
         self._run([*self._compose(), 'up', '-d', '--no-deps', '--no-build', *WORKERS],
                   env=env, timeout=180)
         ids = self._run([*self._compose(), 'ps', '-q', *WORKERS], env=env).split()
@@ -244,8 +289,9 @@ class ReleaseDriver:
                            and all(native['services'][name]['status'] == 'running'
                                    and Path(native['services'][name]['cwd']).resolve()
                                    == Path(record['path']).resolve()
-                                   and Path(native['services'][name]['executable']).resolve()
-                                   == Path(record['python']).resolve()
+                                   # Different virtual environments can share one base binary.
+                                   and Path(native['services'][name]['executable']).absolute()
+                                   == Path(record['python']).absolute()
                                    for name in ('api', 'cls', 'monitor')))
             except (RuntimeError, KeyError, TypeError, OSError):
                 healthy = False

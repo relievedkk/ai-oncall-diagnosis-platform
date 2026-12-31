@@ -65,6 +65,7 @@ def _rpc_wait_facts(case_id, window, groups):
 
 
 def trace_facts(view, window, *, status_semantics=None):
+    import numpy as np
     import pandas as pd
 
     if status_semantics not in {None, "otel", "http"}:
@@ -73,68 +74,79 @@ def trace_facts(view, window, *, status_semantics=None):
         return (
             fact_for(view.case_id, window, "", "traces", "coverage", {"status": "not_available"}),
         )
-    frame = view.t.copy()
-    frame["startTimeMillis"] = pd.to_numeric(frame.startTimeMillis, errors="coerce")
-    frame["duration"] = pd.to_numeric(frame.duration, errors="coerce")
-    frame["_start"] = frame.startTimeMillis / 1000
-    frame["_duration"] = frame.duration
-    visible = frame._start.between(window.start, window.end)
-    active_traces = set(frame.loc[visible, "traceID"].dropna().astype(str))
-    # Malformed times in an otherwise visible trace are incomplete observations,
-    # not proof that the remaining parent has no children. Known out-of-window
-    # rows remain invisible and never contribute counts or comparisons.
-    missing_start = ~frame._start.map(math.isfinite)
-    frame = frame.loc[
-        visible | (missing_start & frame.traceID.astype(str).isin(active_traces))
-    ].copy()
+    # Filter before copying wide trace frames. Nullable parquet timestamps need
+    # explicit NaN conversion so a broken child never invents parent self-time.
+    starts = (
+        pd.to_numeric(view.t.startTimeMillis, errors="coerce").to_numpy(
+            dtype="float64", na_value=np.nan
+        )
+        / 1000
+    )
+    missing_start = ~np.isfinite(starts)
+    visible = (starts >= window.start) & (starts <= window.end)
+    if missing_start.any():
+        active = view.t.loc[visible, "traceID"].dropna().astype(str).unique()
+        visible |= missing_start & view.t.traceID.astype(str).isin(active).to_numpy(dtype=bool)
+    columns = ["traceID", "spanID", "serviceName", "parentSpanID", "operationName"]
+    if status_semantics is not None:
+        columns.append("statusCode")
+    frame = view.t.loc[visible, columns].copy()
+    frame["_start"] = starts[visible]
+    frame["_duration"] = pd.to_numeric(view.t.duration, errors="coerce").to_numpy(
+        dtype="float64", na_value=np.nan
+    )[visible]
     invalid_identity = frame[["traceID", "spanID"]].isna().any(axis=1)
-    invalid_identity |= frame.traceID.astype(str).eq("") | frame.spanID.astype(str).eq("")
     frame["traceID"] = frame.traceID.astype(str)
     frame["spanID"] = frame.spanID.astype(str)
+    invalid_identity |= frame.traceID.eq("") | frame.spanID.eq("")
     # Detect ambiguous identities before any invalid-duration copy can disappear.
     duplicate = frame.duplicated(["traceID", "spanID"], keep=False)
     duplicate_count = int(duplicate.sum())
-    finite = (
-        frame._start.map(math.isfinite) & frame._duration.map(math.isfinite) & frame._duration.ge(0)
-    )
+    finite = np.isfinite(frame._start) & np.isfinite(frame._duration) & frame._duration.ge(0)
     invalid_numeric = int((~finite).sum())
-    incomplete_traces = set(frame.loc[~finite, "traceID"].astype(str))
-    censored = int((finite & (frame._start + frame._duration / 1e6).gt(window.end)).sum())
-    incomplete_traces.update(
-        frame.loc[finite & (frame._start + frame._duration / 1e6).gt(window.end), "traceID"].astype(
-            str
-        )
-    )
+    incomplete_traces = set(frame.loc[~finite, "traceID"])
+    cutoff = finite & (frame._start + frame._duration / 1e6).gt(window.end)
+    censored = int(cutoff.sum())
+    incomplete_traces.update(frame.loc[cutoff, "traceID"])
     incomplete_traces.update(frame.loc[duplicate, "traceID"].astype(str))
     incomplete_traces.update(frame.loc[invalid_identity, "traceID"].astype(str))
     invalid_identity_count = int(invalid_identity.sum())
-    frame = frame.loc[
-        finite
-        & (frame._start + frame._duration / 1e6).le(window.end)
-        & ~duplicate
-        & ~invalid_identity
-    ]
+    frame = frame.loc[finite & ~cutoff & ~duplicate & ~invalid_identity]
     spans, children, edges = {}, {}, {}
-    for row in frame.itertuples(index=False):
-        # Leading-underscore columns are renamed by pandas itertuples; use public fields.
-        start, duration = float(row.startTimeMillis) / 1000, float(row.duration)
-        service = str(row.serviceName)
-        if service not in view.services:
+    services = set(view.services)
+    # Iterate only needed columns. Iterating every scalar of a nullable
+    # Arrow-backed row includes several unused high-cardinality columns.
+    rows = zip(
+        frame.traceID.to_numpy(dtype=object),
+        frame.spanID.to_numpy(dtype=object),
+        frame.serviceName.to_numpy(dtype=object),
+        frame.parentSpanID.to_numpy(dtype=object),
+        frame.operationName.to_numpy(dtype=object),
+        frame._start.tolist(),
+        frame._duration.tolist(),
+        frame.statusCode.to_numpy(dtype=object) if status_semantics else [None] * len(frame),
+        strict=True,
+    )
+    for trace_id, span_id, service, parent_id, operation, start, duration, code in rows:
+        service = str(service)
+        if service not in services:
             continue
-        key = (str(row.traceID), str(row.spanID))
+        key = (str(trace_id), str(span_id))
         spans[key] = {
             "service": service,
-            "op": str(row.operationName) if pd.notna(row.operationName) else "",
-            "parent": str(row.parentSpanID),
+            "op": str(operation) if pd.notna(operation) else "",
+            "parent": str(parent_id),
             "start": start,
             "end": start + duration / 1e6,
             "duration": duration,
-            "status": _error(row.statusCode, status_semantics),
+            "status": _error(code, status_semantics) if status_semantics else None,
         }
     orphan, invalid_nested = 0, set()
     # Cycles (including equal-interval spans) must not invent call direction.
     visited, cyclic_traces = set(), set()
     for key in spans:
+        if key in visited:
+            continue
         path, node = set(), key
         while node in spans and node not in visited:
             if node in path:
@@ -199,17 +211,17 @@ def trace_facts(view, window, *, status_semantics=None):
             paired_clients.add(key)
     operations = {}
     for key, span in spans.items():
-        group = operations.setdefault(
-            (span["service"], span["op"][:120] or "unknown"),
-            {
+        op_key = (span["service"], span["op"][:120] or "unknown")
+        group = operations.get(op_key)
+        if group is None:
+            group = operations[op_key] = {
                 "before": [],
                 "after": [],
                 "before_self": [],
                 "after_self": [],
                 "before_status": [],
                 "after_status": [],
-            },
-        )
+            }
         period = "before" if span["start"] < window.incident else "after"
         group[period].append(span["duration"])
         if key in paired_clients:

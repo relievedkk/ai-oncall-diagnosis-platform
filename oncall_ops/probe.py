@@ -8,15 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request
 
 from .common import atomic_json, read_env
-
-
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        # Never forward machine credentials to a redirected host.
-        return None
+from .http_probe import open_check
 
 
 def _check(check, timeout, environment):
@@ -25,7 +20,7 @@ def _check(check, timeout, environment):
     try:
         url = check["url"]
         parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
             result["error"] = "invalid_url"
             return result
         headers = {}
@@ -37,7 +32,7 @@ def _check(check, timeout, environment):
                 return result
             headers[check.get("header", "X-API-Key")] = check.get("prefix", "") + key
         request = Request(url, headers=headers, method="GET")
-        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
+        with open_check(request, timeout=timeout, local_only=False) as response:
             result["status_code"] = response.status
             result["ok"] = 200 <= response.status < 300
             if not result["ok"]:

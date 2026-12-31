@@ -4,7 +4,8 @@ import asyncio
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from langchain_core.callbacks import AsyncCallbackHandler
 from starlette.responses import JSONResponse
@@ -44,6 +45,17 @@ class UsageCapture:
     output_tokens: int = 0
     calls: int = 0
     calls_with_usage: int = 0
+    model_spans: list = field(default_factory=list, repr=False)
+    pending: dict = field(default_factory=dict, repr=False)
+
+    def finish(self, run_id, status, tokens=None):
+        started = self.pending.pop(run_id, None)
+        if started is None:
+            return
+        span, clock = started
+        span.update(status=status, duration_ms=max(0, round((time.monotonic() - clock) * 1000)))
+        if tokens is not None:
+            span.update(input_tokens=tokens[0], output_tokens=tokens[1])
 
 
 _capture = ContextVar("model_usage_capture", default=None)
@@ -68,23 +80,39 @@ class ModelObserver(AsyncCallbackHandler):
         capture = _capture.get()
         if capture is not None:
             capture.calls += 1
+            if len(capture.model_spans) < 100:
+                model = (kwargs.get("invocation_params") or {}).get("model")
+                # Never persist arbitrary invocation parameters or provider errors.
+                span = {"started_at": datetime.now(UTC).isoformat(), "status": "incomplete",
+                        "model": model if model and model in (config.dashscope_model, config.rag_model) else "unknown"}
+                capture.model_spans.append(span)
+                capture.pending[kwargs.get("run_id")] = (span, time.monotonic())
 
     async def on_llm_end(self, response, **kwargs):
         capture = _capture.get()
         if capture is None:
             return
         found = False
+        before = capture.input_tokens, capture.output_tokens
         for generations in response.generations:
             for generation in generations:
                 usage = getattr(getattr(generation, "message", None), "usage_metadata", None)
-                if usage:
-                    capture.input_tokens += usage.get("input_tokens", 0)
-                    capture.output_tokens += usage.get("output_tokens", 0)
+                if isinstance(usage, dict) and all(
+                    type(usage.get(key)) is int and 0 <= usage[key] <= 1_000_000_000
+                    for key in ("input_tokens", "output_tokens")
+                ):
+                    capture.input_tokens += usage["input_tokens"]
+                    capture.output_tokens += usage["output_tokens"]
                     found = True
         if found:
             capture.calls_with_usage += 1
+        capture.finish(kwargs.get("run_id"), "ok",
+                       (capture.input_tokens - before[0], capture.output_tokens - before[1]) if found else None)
 
     async def on_llm_error(self, error, **kwargs):
+        if (capture := _capture.get()) is not None:
+            capture.finish(kwargs.get("run_id"),
+                           "rate_limited" if getattr(error, "status_code", None) == 429 else "error")
         provider_circuit.record_failure(error)
 
 

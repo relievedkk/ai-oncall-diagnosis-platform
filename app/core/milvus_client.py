@@ -1,5 +1,7 @@
 """Milvus 客户端工厂模块"""
 
+import os
+
 from loguru import logger
 from pymilvus import (
     Collection,
@@ -287,7 +289,10 @@ class MilvusClientManager:
 
         try:
             if self._collection is not None:
-                self._collection.release()
+                # release() unloads the shared collection from query nodes. A Pod
+                # shutdown must only close its own connections during rollout.
+                if not os.environ.get("ONCALL_POD_STATE"):
+                    self._collection.release()
                 self._collection = None
         except Exception as e:
             errors.append(f"释放 collection 失败: {e}")

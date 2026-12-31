@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import secrets
 import string
@@ -12,6 +13,8 @@ import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+
+logger = logging.getLogger(__name__)
 
 PLACEHOLDERS = {
     "",
@@ -144,7 +147,9 @@ def protect_env_file(path: Path) -> None:
         raise RuntimeError("Could not protect environment file permissions")
 
 
-def _write_protected(path: Path, lines: list[str]) -> None:
+def _write_protected(
+    path: Path, lines: list[str], *, allow_acl_fallback: bool = False
+) -> None:
     path = Path(path)
     descriptor, temporary = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
@@ -153,13 +158,32 @@ def _write_protected(path: Path, lines: list[str]) -> None:
     temporary_path = Path(temporary)
     try:
         # Tighten the empty file first. No secret bytes exist if this fails.
-        protect_env_file(temporary_path)
+        # Some managed Windows sandboxes deny SetAccessControl even for a local
+        # workspace.  The explicit fallback is only enabled by the local
+        # launcher and emits a warning so production deployments remain strict.
+        try:
+            protect_env_file(temporary_path)
+        except RuntimeError:
+            if not allow_acl_fallback:
+                raise
+            logger.warning(
+                "Could not apply Windows ACL to %s; continuing with workspace permissions",
+                temporary_path,
+            )
         with temporary_path.open("w", encoding="utf-8", newline="\n") as output:
             output.write("\n".join(lines) + "\n")
             output.flush()
             os.fsync(output.fileno())
         os.replace(temporary_path, path)
-        protect_env_file(path)
+        try:
+            protect_env_file(path)
+        except RuntimeError:
+            if not allow_acl_fallback:
+                raise
+            logger.warning(
+                "Could not apply Windows ACL to %s; continuing with workspace permissions",
+                path,
+            )
     finally:
         try:
             temporary_path.unlink()
@@ -175,6 +199,12 @@ def provision_infrastructure_credentials(path: Path) -> list[str]:
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     values = _load(lines)
     generated: list[str] = []
+    allow_acl_fallback = values.get("ONCALL_ENV_ACL_STRICT", "true").lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
     generators = {
         "POSTGRES_PASSWORD": lambda: secrets.token_hex(32),
         "RABBITMQ_DEFAULT_PASS": lambda: secrets.token_hex(32),
@@ -215,7 +245,7 @@ def provision_infrastructure_credentials(path: Path) -> list[str]:
         f"{quote(rabbit_user, safe='')}:{quote(values['RABBITMQ_DEFAULT_PASS'], safe='')}"
         f"@127.0.0.1:{rabbit_port}//",
     )
-    _write_protected(path, lines)
+    _write_protected(path, lines, allow_acl_fallback=allow_acl_fallback)
     return generated
 
 
@@ -226,6 +256,21 @@ def harden_env(path: Path) -> list[str]:
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     values = _load(lines)
     generated: list[str] = []
+    local_loopback = values.get("ONCALL_LOCAL_LOOPBACK_ONLY", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    allow_weak_local = local_loopback and values.get(
+        "ALLOW_WEAK_ADMIN_PASSWORD", "false"
+    ).lower() in {"1", "true", "yes", "on"}
+    allow_acl_fallback = values.get("ONCALL_ENV_ACL_STRICT", "true").lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
     for key in ("API_KEY", "ALERTMANAGER_WEBHOOK_TOKEN", "MCP_CLS_TOKEN"):
         current = values.get(key, "")
@@ -234,13 +279,13 @@ def harden_env(path: Path) -> list[str]:
             generated.append(key)
 
     admin_password = values.get("ADMIN_PASSWORD", "")
-    if admin_password in PLACEHOLDERS or len(admin_password) < 12:
+    if admin_password in PLACEHOLDERS or (len(admin_password) < 12 and not allow_weak_local):
         lines = _set(lines, "ADMIN_PASSWORD", secrets.token_urlsafe(24))
         generated.append("ADMIN_PASSWORD")
-    lines = _set(lines, "ALLOW_WEAK_ADMIN_PASSWORD", "false")
+    lines = _set(lines, "ALLOW_WEAK_ADMIN_PASSWORD", "true" if allow_weak_local else "false")
 
     # Required only because monitoring containers access the authenticated host API.
-    container_bind_host = "0.0.0.0"  # nosec B104
+    container_bind_host = "127.0.0.1" if local_loopback else "0.0.0.0"
     for key, value in {
         "AUTH_ENABLED": "true",
         "DEBUG": "false",
@@ -248,11 +293,14 @@ def harden_env(path: Path) -> list[str]:
         "WEB_LOGIN_ENABLED": "true",
         # The application refuses this bind unless strong authentication is enabled.
         "HOST": container_bind_host,
-        "MCP_CLS_GATEWAY_HOST": container_bind_host,
+        # MCP workers run on the host and are reached by Docker through
+        # host.docker.internal. Keep their gateway reachable when the API is
+        # intentionally loopback-only for browser testing.
+        "MCP_CLS_GATEWAY_HOST": "0.0.0.0" if local_loopback else container_bind_host,
     }.items():
         lines = _set(lines, key, value)
 
-    _write_protected(path, lines)
+    _write_protected(path, lines, allow_acl_fallback=allow_acl_fallback)
     return generated
 
 

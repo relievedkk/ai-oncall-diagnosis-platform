@@ -187,6 +187,43 @@ def test_stop_intent_blocks_restart_and_pause_resumes(tmp_path):
     assert supervisor.snapshot()["stopping"] is True
 
 
+def test_release_preflight_only_runs_on_owned_resume_and_keeps_failed_switch_paused(tmp_path):
+    attempts = []
+
+    def load_pointer():
+        assert supervisor.paused
+        attempts.append(len(children))
+        if len(attempts) == 1:
+            raise ValueError("private path and credentials must not be logged")
+        supervisor.services[0].env = {"SERVICE_CATALOG_PATH": "immutable-catalog.json"}
+
+    supervisor, children, _ = make_supervisor(tmp_path, before_resume=load_pointer)
+    control = supervisor.state / "control.json"
+    try:
+        supervisor.start()
+        atomic_json(control, {"run_id": supervisor.run_id, "maintenance": True, "pause": True})
+        supervisor.tick()
+        assert supervisor.paused and len(children) == 1
+        control.write_text("{")
+        supervisor.tick()
+        atomic_json(control, {"run_id": "foreign", "maintenance": False, "pause": False})
+        supervisor.tick()
+        assert not attempts and supervisor.paused and supervisor.maintenance
+        atomic_json(control, {"run_id": supervisor.run_id, "maintenance": True, "pause": False})
+        supervisor.tick()
+        state = supervisor.snapshot()
+        assert state["paused"] and state["control_error"] == "release_preflight_failed"
+        assert "credentials" not in json.dumps(state)
+        assert attempts == [1] and len(children) == 1
+        supervisor.tick()
+        assert not supervisor.paused and len(children) == 2
+        assert children[-1].options["env"]["SERVICE_CATALOG_PATH"] == "immutable-catalog.json"
+        supervisor.tick()
+        assert attempts == [1, 1]
+    finally:
+        supervisor.stop()
+
+
 def test_restart_budget_backoff_and_sliding_window(tmp_path):
     supervisor, children, clock = make_supervisor(tmp_path)
     try:

@@ -12,6 +12,7 @@ class PlanExecuteState(TypedDict):
 
     # 用户输入（任务描述）
     input: str
+    manual_scan: NotRequired[bool]
 
     # 执行计划（步骤列表）
     plan: list[str]
@@ -29,6 +30,8 @@ class PlanExecuteState(TypedDict):
     task_scope: NotRequired[str]
     target_service: NotRequired[str]
     authority_outcome: NotRequired[str]
+    tool_stop_reason: NotRequired[str]
+    tool_guard_events: NotRequired[list[dict[str, Any]]]
 
     # 模型可选的闭合处置提案；只供确定性 Harness 评估，不代表执行授权。
     remediation: NotRequired[dict[str, Any] | None]

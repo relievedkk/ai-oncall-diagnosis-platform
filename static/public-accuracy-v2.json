@@ -1,0 +1,249 @@
+{
+  "schema": "oncall.public.accuracy.v2",
+  "scope": "public",
+  "production_eligible": false,
+  "generated_at": "2026-12-31T07:18:21.197761+00:00",
+  "dataset": {
+    "publisher": "GitHub",
+    "cutoff": "2024-02-20",
+    "reference_count": 27,
+    "test_count": 34,
+    "catalog_digest": "fe6a788c31b6db29b7ec69926de20e225cf0a271904fa637f583feb2660924f3"
+  },
+  "before": {
+    "method": "similarity_top3_forced_v1",
+    "diagnosed": 34,
+    "abstained": 0,
+    "precision_at_coverage": {
+      "d": 34,
+      "n": 5,
+      "rate": 0.14705882352941177,
+      "wilson95": [
+        0.06449441444782457,
+        0.3012805649545216
+      ]
+    }
+  },
+  "after": {
+    "method": "similarity_top3_leave_one_out_calibration_v1",
+    "summary": {
+      "total": 34,
+      "diagnosed": 6,
+      "missing": 0,
+      "abstained": 28,
+      "failed": 0,
+      "coverage": {
+        "n": 6,
+        "d": 34,
+        "rate": 0.17647058823529413,
+        "wilson95": [
+          0.0834896904537232,
+          0.33513737399842747
+        ]
+      },
+      "abstention_rate": {
+        "n": 28,
+        "d": 34,
+        "rate": 0.8235294117647058,
+        "wilson95": [
+          0.6648626260015724,
+          0.9165103095462768
+        ]
+      },
+      "precision_at_coverage": {
+        "n": 2,
+        "d": 6,
+        "rate": 0.3333333333333333,
+        "wilson95": [
+          0.09677141110578041,
+          0.700006684861608
+        ]
+      },
+      "component_hit": {
+        "n": 4,
+        "d": 34,
+        "rate": 0.11764705882352941,
+        "wilson95": [
+          0.04671446664882335,
+          0.26620842770371833
+        ]
+      },
+      "mechanism_hit": {
+        "n": 2,
+        "d": 34,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "exact": {
+        "n": 2,
+        "d": 34,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "wrong_diagnosis": {
+        "n": 4,
+        "d": 6,
+        "rate": 0.6666666666666666,
+        "wilson95": [
+          0.299993315138392,
+          0.9032285888942195
+        ]
+      }
+    },
+    "calibration": {
+      "version": "public-retrieval-loo-beta-v1",
+      "threshold": 0.25,
+      "reference_count": 27,
+      "method": "leave_one_out_beta_smoothed_reliability_bins"
+    }
+  },
+  "sources": {
+    "github_availability_reports": {
+      "count": 34,
+      "mode": "offline_pinned_replay"
+    },
+    "google_status_nab_loghub": {
+      "metrics": 67740,
+      "logs": 2000,
+      "incidents": 8,
+      "functional_checks": true
+    },
+    "zenodo_http": {
+      "requests": 178939,
+      "minutes": 1440,
+      "source_sha256": "d60f8cf9a907a7d70df201e8d931b5df6d3d384e21ed058551cc154089b84f59",
+      "functional_checks": true
+    }
+  },
+  "notes": [
+    "公开事故标签只用于离线评测，不进入生产根因权限",
+    "置信度由历史留一法可靠性分箱校准，低于阈值安全弃答",
+    "公开信号和 HTTP 数据只验证采集、解析和回放，不证明语义根因准确率"
+  ],
+  "live_model": {
+    "run": "public-accuracy-v2-live",
+    "model": "qwen-max",
+    "before": {
+      "execution": {
+        "n": 34,
+        "d": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "decisions": {
+        "candidate": 34
+      },
+      "tokens": {
+        "input_tokens": 9923,
+        "output_tokens": 498
+      },
+      "p95_ms": 1123,
+      "proposal": {
+        "component": {
+          "n": 8,
+          "d": 34,
+          "rate": 0.23529411764705882,
+          "wilson95": [
+            0.12436985532639575,
+            0.3999613792253638
+          ]
+        },
+        "mechanism": {
+          "n": 6,
+          "d": 34,
+          "rate": 0.17647058823529413,
+          "wilson95": [
+            0.0834896904537232,
+            0.33513737399842747
+          ]
+        },
+        "joint": {
+          "n": 3,
+          "d": 34,
+          "rate": 0.08823529411764706,
+          "wilson95": [
+            0.030465943674648555,
+            0.22960486562808868
+          ]
+        }
+      },
+      "wrong_forced_choice": {
+        "n": 31,
+        "d": 34,
+        "rate": 0.9117647058823529,
+        "wilson95": [
+          0.7703951343719113,
+          0.9695340563253514
+        ]
+      }
+    },
+    "after": {
+      "execution": {
+        "n": 34,
+        "d": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "decisions": {
+        "candidate": 34
+      },
+      "tokens": {
+        "input_tokens": 19105,
+        "output_tokens": 491
+      },
+      "p95_ms": 1494,
+      "proposal": {
+        "component": {
+          "n": 11,
+          "d": 34,
+          "rate": 0.3235294117647059,
+          "wilson95": [
+            0.1913164356402551,
+            0.49157105406091794
+          ]
+        },
+        "mechanism": {
+          "n": 9,
+          "d": 34,
+          "rate": 0.2647058823529412,
+          "wilson95": [
+            0.14601190677211745,
+            0.43117141282944665
+          ]
+        },
+        "joint": {
+          "n": 5,
+          "d": 34,
+          "rate": 0.14705882352941177,
+          "wilson95": [
+            0.06449441444782457,
+            0.3012805649545216
+          ]
+        }
+      },
+      "wrong_forced_choice": {
+        "n": 29,
+        "d": 34,
+        "rate": 0.8529411764705882,
+        "wilson95": [
+          0.6987194350454783,
+          0.9355055855521753
+        ]
+      }
+    },
+    "protocol": "c27591ad8a31ebc3b22b50f4902796d87a0f9225073141087b13709b21354f55"
+  },
+  "digest": "d4f28be3a14ed8225d443e5de21c4cfffa7214ccf758dc61810d4f654f30a285"
+}

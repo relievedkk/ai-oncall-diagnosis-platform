@@ -1,0 +1,131 @@
+.org-page {
+    display: grid;
+    gap: 18px;
+    color: var(--label);
+    overflow-wrap: anywhere;
+    font-size: var(--body);
+    line-height: 1.65;
+}
+.org-page h2,
+.org-page h3,
+.org-page p,
+.org-page dl,
+.org-page dd {
+    margin: 0;
+}
+.org-page h2 {
+    font-size: var(--headline);
+    font-weight: 650;
+}
+.org-page h3 {
+    font-size: var(--body);
+    font-weight: 600;
+}
+.org-page p,
+.org-page dt,
+.org-team-title span {
+    font-size: var(--subhead);
+    color: var(--label-2);
+}
+.org-card {
+    padding: 24px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    background: var(--bg-cell);
+    border: 1px solid var(--separator);
+    min-width: 0;
+}
+.org-profile {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
+.org-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 650;
+    font-size: 1.25rem;
+    flex: none;
+}
+.org-page dl {
+    margin-top: 20px;
+    border-top: 1px solid var(--separator);
+    padding-top: 20px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+.org-page dd {
+    font-weight: 550;
+    font-size: var(--body);
+    margin-top: 4px;
+}
+.org-page ul {
+    margin: 10px 0 0;
+    padding-left: 19px;
+    display: grid;
+    gap: 8px;
+    color: var(--label-2);
+}
+.org-page li::marker {
+    color: var(--accent);
+}
+.org-card > p {
+    margin: 12px 0;
+    font-size: var(--body);
+}
+.org-team {
+    padding-top: 14px;
+    margin-top: 14px;
+    border-top: 1px solid var(--separator);
+}
+.org-team-title,
+.org-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.org-team-title {
+    justify-content: space-between;
+}
+.org-links {
+    margin-top: 10px;
+}
+.org-page button {
+    padding: 6px 12px;
+    border: 1px solid var(--separator);
+    border-radius: var(--button-radius);
+    background: var(--bg-hover);
+    color: var(--accent-text);
+    font-size: var(--subhead);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.org-page button:hover {
+    background: var(--accent-soft);
+}
+.org-page details {
+    margin-top: 12px;
+}
+.org-page summary {
+    color: var(--label-2);
+    font-size: var(--subhead);
+    cursor: pointer;
+}
+@media (max-width: 740px) {
+    .org-page {
+        gap: 12px;
+    }
+    .org-page dl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .org-card {
+        padding: 17px;
+    }
+}

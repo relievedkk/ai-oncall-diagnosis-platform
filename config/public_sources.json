@@ -1,0 +1,21 @@
+{
+  "schema": "oncall.public.source-registry.v1",
+  "sources": [
+    {
+      "id": "google-cloud-status",
+      "kind": "google_status",
+      "url": "https://status.cloud.google.com/incidents.json",
+      "license": "Google Cloud public status feed",
+      "enabled": true,
+      "interval_seconds": 900
+    },
+    {
+      "id": "github-status",
+      "kind": "statuspage",
+      "url": "https://www.githubstatus.com/api/v2/incidents.json",
+      "license": "GitHub public status feed",
+      "enabled": true,
+      "interval_seconds": 900
+    }
+  ]
+}

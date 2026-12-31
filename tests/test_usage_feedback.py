@@ -1,5 +1,5 @@
-import hashlib
 import os
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -19,36 +19,36 @@ async def usage_service():
         pytest.skip("TEST_DATABASE_URL required for feedback persistence")
     engine = create_async_engine(url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    async with sessions.begin() as s:
-        for i in (1, 2):
-            if await s.get(User, i) is None:
-                s.add(
-                    User(
-                        id=i,
-                        username=f"feedback-test-{i}",
-                        display_name="test",
-                        password_hash="not-a-real-password",
-                        role="operator",
-                        is_active=True,
-                    )
-                )
-    yield UsageFeedbackService(sessions)
-    async with sessions.begin() as s:
-        await s.execute(
-            delete(ChatInteraction).where(
-                ChatInteraction.session_hash == hashlib.sha256(b"session").hexdigest(),
-                ChatInteraction.user_id.in_([1, 2]),
-            )
+    users = [
+        User(
+            username=f"feedback-test-{uuid4().hex}",
+            display_name="test",
+            password_hash="disabled",
+            role="operator",
+            is_active=True,
         )
-    await engine.dispose()
+        for _ in range(2)
+    ]
+    try:
+        async with sessions.begin() as s:
+            s.add_all(users)
+        ids = [user.id for user in users]
+        try:
+            yield UsageFeedbackService(sessions), *ids
+        finally:
+            async with sessions.begin() as s:
+                await s.execute(delete(ChatInteraction).where(ChatInteraction.user_id.in_(ids)))
+                await s.execute(delete(User).where(User.id.in_(ids)))
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
 async def test_evaluation_data_does_not_become_real_user_feedback(usage_service):
-    service = usage_service
-    identity = await service.start(1, "session", "evaluation")
+    service, owner, _ = usage_service
+    identity = await service.start(owner, "session", "evaluation")
     await service.finish(identity, "completed", duration_ms=1000, answer_chars=10)
-    await service.feedback(identity, 1, "resolved", "fixture")
+    await service.feedback(identity, owner, "resolved", "fixture")
     summary = await service.summary()
     assert summary["interactions"] == 0
     assert summary["feedback_count"] == 0
@@ -57,8 +57,8 @@ async def test_evaluation_data_does_not_become_real_user_feedback(usage_service)
 
 @pytest.mark.asyncio
 async def test_feedback_ownership_idempotence_and_denominator(usage_service):
-    service = usage_service
-    identity = await service.start(1, "session", "real")
+    service, owner, other = usage_service
+    identity = await service.start(owner, "session", "real")
     await service.finish(
         identity,
         "completed",
@@ -70,9 +70,9 @@ async def test_feedback_ownership_idempotence_and_denominator(usage_service):
         usage_complete=True,
     )
     with pytest.raises(PermissionError):
-        await service.feedback(identity, 2, "resolved", "")
-    await service.feedback(identity, 1, "resolved", "first")
-    await service.feedback(identity, 1, "unresolved", "changed")
+        await service.feedback(identity, other, "resolved", "")
+    await service.feedback(identity, owner, "resolved", "first")
+    await service.feedback(identity, owner, "unresolved", "changed")
     result = await service.summary()
     assert result["feedback_count"] == 1
     assert result["resolved_rate"] == 0

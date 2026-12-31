@@ -16,6 +16,13 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 from oncall_ops.common import atomic_json
+from oncall_ops.worker_catalog import (
+    CATALOG,
+    CatalogError,
+    check_pinned_catalog,
+    release_catalog,
+    stage_catalog,
+)
 
 DIRECTORIES = {'app', 'mcp_servers', 'oncall_ops', 'oncall_logging', 'static', 'migrations', 'scripts'}
 FILES = {'pyproject.toml', 'uv.lock', 'README.md', 'alembic.ini', 'Dockerfile.worker',
@@ -47,7 +54,7 @@ def _allowed(value):
         return False
     if any(part.lower() in EXCLUDED or part.lower().startswith('.env') for part in parts):
         return False
-    return ((len(parts) == 1 and value in FILES)
+    return (value == CATALOG or (len(parts) == 1 and value in FILES)
             or (len(parts) > 1 and parts[0] in DIRECTORIES))
 
 
@@ -68,7 +75,16 @@ def _heads(root):
     return sorted(revisions - parents)
 
 
-def _source_files(root):
+def _source_files(root, *, include_catalog=True):
+    # Other configuration files can contain secrets and must never be copied.
+    catalog = root / CATALOG
+    if include_catalog and (catalog.parent.is_symlink() or catalog.parent.exists()):
+        if _linked(catalog.parent) or catalog.is_symlink():
+            raise ReleaseError('Linked release service catalog is forbidden')
+        if catalog.is_file():
+            if _linked(catalog):
+                raise ReleaseError('Linked release service catalog is forbidden')
+            yield CATALOG, catalog
     for entry in sorted(root.iterdir()):
         if entry.name not in DIRECTORIES | FILES:
             continue
@@ -94,7 +110,8 @@ def _source_files(root):
             yield entry.name, entry
 
 
-def package_release(root, releases_root, version, *, compatible_schemas=None) -> Path:
+def package_release(root, releases_root, version, *, compatible_schemas=None,
+                    catalog_path=None, environment=None, python=None) -> Path:
     if not isinstance(version, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,79}', version):
         raise ReleaseError('Unsafe release version')
     if version.upper().split('.')[0] in {'CON', 'PRN', 'AUX', 'NUL', *[f'COM{i}' for i in range(10)],
@@ -115,7 +132,16 @@ def package_release(root, releases_root, version, *, compatible_schemas=None) ->
     staging.mkdir()
     try:
         hashes = {}
-        for relative, path in _source_files(root):
+        if (root / 'Dockerfile.worker').is_file() or catalog_path is not None or (root / CATALOG).is_file():
+            target_catalog = staging / CATALOG
+            target_catalog.parent.mkdir()
+            try:
+                stage_catalog(Path(catalog_path) if catalog_path else root / CATALOG,
+                              target_catalog, environment=environment, python=python)
+            except CatalogError as exc:
+                raise ReleaseError(str(exc)) from exc
+            hashes[CATALOG] = _digest(target_catalog)
+        for relative, path in _source_files(root, include_catalog=False):
             output = staging / relative
             output.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, output)
@@ -142,6 +168,10 @@ def validate_release(path) -> dict:
         if not isinstance(expected, dict) or any(not _allowed(name) for name in expected):
             raise ValueError('Unsafe manifest path')
         actual = dict(_source_files(path))
+        if (path / 'config').is_dir() and any(
+            item != path / CATALOG for item in (path / 'config').iterdir()
+        ):
+            raise ValueError('Unexpected release configuration file')
         if set(actual) != set(expected):
             raise ValueError('Unmanifested source')
         for name, digest in expected.items():
@@ -154,10 +184,10 @@ def validate_release(path) -> dict:
         raise ReleaseError('Release integrity validation failed') from exc
 
 
-def activate_release(package, state, *, driver, bootstrap=False) -> dict:
-    package, state = Path(package).absolute(), Path(state).resolve()
-    manifest = validate_release(package)
-    package = package.resolve()
+def activate_release(package, state, *, driver, bootstrap=False, rollback=False) -> dict:
+    if rollback and (package is not None or bootstrap):
+        raise ReleaseError('Rollback only accepts the immediately preceding release')
+    state = Path(state).resolve()
     state.mkdir(parents=True, exist_ok=True)
     lock = state / 'deployment.lock'
     try:
@@ -172,8 +202,20 @@ def activate_release(package, state, *, driver, bootstrap=False) -> dict:
             if prior_status not in {'success', 'rolled_back', 'preflight_failed', 'pre_switch_failed'}:
                 raise ReleaseError('Unfinished deployment requires manual recovery')
         previous = json.loads(pointer.read_text(encoding='utf-8')) if pointer.exists() else None
+        # Resolve rollback under the deployment lock. A concurrent switch
+        # cannot substitute a new "previous" between reading and validating it.
+        target = None
+        if rollback:
+            target = previous.get('previous') if isinstance(previous, dict) else None
+            if not isinstance(target, dict) or not target.get('path'):
+                raise ReleaseError('No previous release available for rollback')
+            package = target['path']
+        package = Path(package).absolute()
+        manifest = validate_release(package)
+        package = package.resolve()
         if previous is None and not bootstrap:
             raise ReleaseError('First deployment requires explicit bootstrap=True')
+        catalog = release_catalog(manifest)
         schema = driver.schema()
         if schema not in manifest['compatible_schemas']:
             raise ReleaseError('Current schema is incompatible with this release')
@@ -186,9 +228,17 @@ def activate_release(package, state, *, driver, bootstrap=False) -> dict:
                 raise ReleaseError('Rollback pointer does not match package version')
             if schema not in old['compatible_schemas']:
                 raise ReleaseError('Current schema is incompatible with rollback release')
+            if check_pinned_catalog(previous, old):
+                driver.check_installed(previous, old)
         atomic_json(journal, {'status': 'preparing', 'version': manifest['version']})
         try:
-            prepared = driver.prepare(package, manifest)
+            if rollback:
+                if target.get('version') != manifest['version']:
+                    raise ReleaseError('Rollback pointer does not match package version')
+                driver.check_installed(target, manifest)
+                prepared = target
+            else:
+                prepared = driver.prepare(package, manifest)
             if not prepared.get('python') or not prepared.get('worker_image'):
                 raise ReleaseError('Preparation omitted Python or immutable worker image')
         except Exception as exc:
@@ -198,6 +248,8 @@ def activate_release(package, state, *, driver, bootstrap=False) -> dict:
                   'python': prepared['python'], 'worker_image': prepared['worker_image'],
                   'previous': {key: value for key, value in previous.items() if key != 'previous'}
                   if previous else None}
+        if catalog:
+            record['catalog_sha256'] = catalog
         atomic_json(journal, {'status': 'pausing', 'version': record['version']})
         try:
             driver.pause()
@@ -231,6 +283,7 @@ def activate_release(package, state, *, driver, bootstrap=False) -> dict:
                 if (rollback_manifest['version'] != previous['version']
                         or driver.schema() not in rollback_manifest['compatible_schemas']):
                     raise ReleaseError('Rollback package identity or current schema became incompatible')
+                check_pinned_catalog(previous, rollback_manifest)
                 atomic_json(journal, {'status': 'rolling_back', 'version': previous['version']})
                 atomic_json(pointer, previous)
                 driver.start_version(previous)

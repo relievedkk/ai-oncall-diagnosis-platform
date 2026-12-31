@@ -1,0 +1,161 @@
+{
+  "schema": "oncall.blind.successor.v1",
+  "dataset_id": "bf0dc10871b0c70e59c4c49d3a3e5e0984a8e9375636a3b1e6d17fc66de36a75",
+  "run_sha256": "5e055a70899102ddd12df97bd8f5c4ad1206e8cc0950a500732171ef97af29c7",
+  "final_prediction_digest": "22d5c8a03ada4ce38aee47e1cc2b6cf3dcce0f4c9d9b8a1811a91019a19f6303",
+  "isolation": {
+    "passed": true,
+    "development_n": 54,
+    "heldout_n": 36,
+    "development_groups": 54,
+    "heldout_groups": 36,
+    "source_case_overlap": 0,
+    "group_overlap": 0,
+    "window_overlap": 0,
+    "heldout_window_overlap": 0,
+    "content_overlap": null,
+    "content_overlap_checked": false,
+    "content_binding_passed": true,
+    "strata_passed": true,
+    "strata_count": 18
+  },
+  "n": 36,
+  "model": "qwen-max",
+  "production_eligible": false,
+  "before": {
+    "states": {
+      "candidate": 26,
+      "supported": 4,
+      "insufficient_evidence": 6
+    },
+    "tokens": 124031,
+    "proposal": {
+      "service": {
+        "n": 24,
+        "d": 36,
+        "rate": 0.6666666666666666
+      },
+      "mechanism": {
+        "n": 15,
+        "d": 36,
+        "rate": 0.4166666666666667
+      },
+      "joint": {
+        "n": 10,
+        "d": 36,
+        "rate": 0.2777777777777778
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "after": {
+    "states": {
+      "candidate": 23,
+      "supported": 4,
+      "error": 3,
+      "insufficient_evidence": 6
+    },
+    "tokens": 126425,
+    "proposal": {
+      "service": {
+        "n": 22,
+        "d": 36,
+        "rate": 0.6111111111111112
+      },
+      "mechanism": {
+        "n": 17,
+        "d": 36,
+        "rate": 0.4722222222222222
+      },
+      "joint": {
+        "n": 13,
+        "d": 36,
+        "rate": 0.3611111111111111
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "context": {
+    "states": {
+      "candidate": 26,
+      "supported": 4,
+      "insufficient_evidence": 6
+    },
+    "sources": {
+      "context": 30,
+      "context2": 3,
+      "context3": 2,
+      "context4": 1
+    },
+    "tokens": 148003,
+    "proposal": {
+      "service": {
+        "n": 25,
+        "d": 36,
+        "rate": 0.6944444444444444
+      },
+      "mechanism": {
+        "n": 19,
+        "d": 36,
+        "rate": 0.5277777777777778
+      },
+      "joint": {
+        "n": 14,
+        "d": 36,
+        "rate": 0.3888888888888889
+      }
+    }
+  },
+  "paired": {
+    "service": {
+      "gained": 3,
+      "lost": 5,
+      "delta_pp": -5.555555555555555
+    },
+    "mechanism": {
+      "gained": 5,
+      "lost": 3,
+      "delta_pp": 5.555555555555555
+    },
+    "joint": {
+      "gained": 5,
+      "lost": 2,
+      "delta_pp": 8.333333333333334
+    }
+  },
+  "context_paired": {
+    "service": {
+      "gained": 1,
+      "lost": 0,
+      "delta_pp": 2.7777777777777777
+    },
+    "mechanism": {
+      "gained": 5,
+      "lost": 1,
+      "delta_pp": 11.11111111111111
+    },
+    "joint": {
+      "gained": 5,
+      "lost": 1,
+      "delta_pp": 11.11111111111111
+    }
+  }
+}

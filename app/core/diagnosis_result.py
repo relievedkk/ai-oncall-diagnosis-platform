@@ -19,7 +19,17 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.diagnostic_evidence import DiagnosisEvidencePolicy
-from app.core.evidence import decode_evidence_result, evidence_response_layers, valid_evidence
+from app.core.evidence import decode_evidence_result, valid_evidence
+from app.core.production_evidence import (
+    downgrade_production_claim,
+    evidence_metadata,
+    validate_production_cause,
+)
+from app.core.confidence import (
+    CALIBRATION_VERSION,
+    DEFAULT_ABSTAIN_THRESHOLD,
+    calibrate_result,
+)
 from oncall_logging.redaction import make_redactor
 
 Outcome = Literal[
@@ -90,6 +100,10 @@ class DiagnosisResult(BaseModel):
     limitations: TextList = Field(default_factory=list)
     validation_issues: TextList = Field(default_factory=list)
     termination_reason: Annotated[str, Field(max_length=500)] = ""
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    confidence_band: Literal["low", "medium", "high"] = "low"
+    confidence_calibration: Annotated[str, Field(max_length=64)] = CALIBRATION_VERSION
+    abstention_reason: Annotated[str, Field(max_length=500)] = ""
 
 
 def reference_evidence(evidence: list[dict], task_scope: str) -> list[dict]:
@@ -127,44 +141,13 @@ def _redact(value: str) -> str:
     return make_redactor(secrets)(value)
 
 
-def _scopes(item: dict) -> set[str]:
-    services = set()
-
-    def collect(value, depth=0):
-        if depth >= 16:
-            return
-        if isinstance(value, dict):
-            for key in ("service", "service_name", "target_service"):
-                if isinstance(value.get(key), str) and value[key].strip():
-                    services.add(value[key].strip())
-            for nested in value.values():
-                if isinstance(nested, dict | list):
-                    collect(nested, depth + 1)
-        elif isinstance(value, list):
-            for nested in value:
-                collect(nested, depth + 1)
-
-    for layer in evidence_response_layers(item) or [item]:
-        collect(layer)
-    return services
-
-
 def _availability(item: dict, context: str, target_service: str) -> tuple[bool, bool, str]:
-    layers = evidence_response_layers(item) or [item]
-    markers = []
-    for layer in layers:
-        for key in ("provenance", "source", "data_source", "data_status"):
-            value = layer.get(key)
-            if isinstance(value, str):
-                markers.append(value.casefold())
-            elif isinstance(value, dict):
-                markers.extend(str(v).casefold() for v in value.values())
-    if any(marker in {"demo", "example", "sample", "fallback_demo"} for marker in markers):
-        return False, False, "demo/example evidence"
-    synthetic = "synthetic_fixture" in markers
-    if synthetic and context == "production":
+    metadata = evidence_metadata(item)
+    if metadata.invalid:
+        return False, False, "failed, truncated, demo or malformed evidence"
+    if "synthetic_fixture" in metadata.markers and context == "production":
         return False, False, "synthetic_fixture unavailable in production"
-    if target_service and any(service != target_service for service in _scopes(item)):
+    if target_service and metadata.services - {target_service}:
         return False, False, "evidence belongs to another service"
     payload = decode_evidence_result(item)
     kind = str(item.get("evidence_type", item.get("type", ""))).casefold().strip()
@@ -193,12 +176,16 @@ def normalize_result(
     require_comparison: bool = False,
     allowed_fault_types: tuple[str, ...] = (),
     evidence_policy: DiagnosisEvidencePolicy | None = None,
+    enforce_abstention: bool = False,
+    abstain_threshold: float = DEFAULT_ABSTAIN_THRESHOLD,
 ) -> dict:
     """Validate model claims against this task's evidence and executor facts."""
     if context not in {"production", "replay", "evaluation"}:
         raise ValueError("context must be production, replay, or evaluation")
     if authority_outcome is not None and authority_outcome not in _AUTHORITY:
         raise ValueError("authority_outcome must be an executor terminal outcome")
+    if not 0.0 <= abstain_threshold <= 1.0:
+        raise ValueError("abstain_threshold must be between 0 and 1")
     issues: list[str] = []
 
     def issue(message: str):
@@ -422,6 +409,9 @@ def normalize_result(
         )[:32]
     if outcome == "diagnosed" and not supported_observation:
         issue("Diagnosis lacks a supported hypothesis citing usable observations")
+    production_check = context == "production" and require_complete and not authority_outcome
+    if production_check:
+        validate_production_cause(result, table, observed, target_service, issue)
     typed_supported_cause = any(
         hypothesis["status"] == "supported"
         and hypothesis["service"] == result["root_cause_service"]
@@ -445,7 +435,7 @@ def normalize_result(
         )
     )
     result["diagnosis_complete"] = complete and not issues
-    if require_complete and not result["diagnosis_complete"]:
+    if require_complete and not result["diagnosis_complete"] and not authority_outcome:
         if outcome == "diagnosed":
             result["outcome"] = "insufficient_evidence"
         result["missing_evidence"] = (
@@ -458,6 +448,35 @@ def normalize_result(
         result["outcome"] = "insufficient_evidence"
     if authority_outcome:
         result["outcome"] = authority_outcome
+    if production_check and result["outcome"] == "insufficient_evidence":
+        if outcome == "diagnosed" or issues or result["root_cause_service"]:
+            downgrade_production_claim(result)
+        elif not result["next_checks"]:
+            result["next_checks"] = ["补查目标服务故障时间窗内的原始指标、日志及异常前基线。"]
+    confidence = calibrate_result(
+        result,
+        observed_refs=observed,
+        issues=issues,
+        threshold=abstain_threshold,
+    )
+    result.update(
+        confidence=confidence.score,
+        confidence_band=confidence.band,
+        confidence_calibration=CALIBRATION_VERSION,
+        abstention_reason=confidence.reason if confidence.abstain else "",
+    )
+    if enforce_abstention and confidence.abstain and (
+        result["outcome"] == "diagnosed" or result["root_cause_service"] or result["fault_type"] != "unknown"
+    ):
+        result["outcome"] = "insufficient_evidence"
+        result["root_cause_service"] = ""
+        result["fault_type"] = "unknown"
+        result["diagnosis_complete"] = False
+        result["missing_evidence"] = (
+            result["missing_evidence"]
+            + ["置信度校准未达到发布阈值，已安全弃答；请补充独立指标、日志或变更证据。"]
+        )[:32]
+        result["termination_reason"] = "confidence_abstention"
     result["diagnosis_complete"] = result["diagnosis_complete"] and result["outcome"] == "diagnosed"
     result["validation_issues"] = issues
     return DiagnosisResult.model_validate(result).model_dump()
@@ -481,6 +500,12 @@ def render_result(result: dict) -> str:
         "legacy_unverified": "历史报告，未进行结构化校验",
     }
     lines = [f"## {labels[report.outcome]}", "", _markdown(report.summary)]
+    lines += [
+        "",
+        f"置信度校准：{report.confidence:.2f}（{report.confidence_band}，{_markdown(report.confidence_calibration)}）",
+    ]
+    if report.abstention_reason:
+        lines += ["弃答原因：" + _markdown(report.abstention_reason)]
     if report.root_cause_service or report.fault_type != "unknown":
         lines += [
             "",
@@ -523,8 +548,10 @@ def render_result(result: dict) -> str:
                 else ""
             )
             lines.append(f"- {_markdown(item.description)}{typed_cause} [{item.status}]")
-            lines.append("  - 支持：" + ", ".join(_markdown(ref) for ref in item.supporting_refs))
-            lines.append("  - 反证：" + ", ".join(_markdown(ref) for ref in item.opposing_refs))
+            if item.supporting_refs:
+                lines.append("  - 支持：" + ", ".join(_markdown(ref) for ref in item.supporting_refs))
+            if item.opposing_refs:
+                lines.append("  - 反证：" + ", ".join(_markdown(ref) for ref in item.opposing_refs))
     if report.affected_services:
         lines += ["", "受影响服务：" + ", ".join(_markdown(s) for s in report.affected_services)]
     for key, label in (

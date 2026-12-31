@@ -1,0 +1,297 @@
+/* Incident groups, service budgets and traces */
+.rr-content {
+    margin-top: 18px;
+}
+.rr-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+.rr-stack:empty {
+    display: none;
+}
+.rr-stack > * {
+    max-width: 100%;
+}
+.rr-stack h2 {
+    font-size: 1.125rem;
+}
+.rr-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--footnote);
+    font-weight: 550;
+    color: var(--label-2);
+    background: var(--bg-inset);
+    border-radius: 7px;
+    padding: 3px 8px;
+    line-height: 1.55;
+    max-width: 100%;
+}
+.rr-tag.warn {
+    background: var(--gold-soft);
+    color: var(--gold-text);
+}
+.rr-tag.bad {
+    background: var(--red-soft);
+}
+.rr-tag.good {
+    background: var(--green-soft);
+}
+.rr-tag.bad,
+.rr-stats .bad,
+.rr-grid .bad {
+    color: var(--red-text);
+}
+.rr-tag.good,
+.rr-stats .good {
+    color: var(--green-text);
+}
+.rr-table,
+.rr-stats {
+    background: var(--bg-cell);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    min-width: 0;
+}
+.rr-table > .op-row {
+    padding: 15px 20px;
+    gap: 8px;
+}
+.rr-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 19px 0;
+    gap: 0;
+}
+.rr-stats > div {
+    padding: 0 clamp(13px, 1.7vw, 28px);
+    border-left: 1px solid var(--separator);
+}
+.rr-stats > div:first-child {
+    border: 0;
+}
+.rr-stats strong {
+    font-size: clamp(1.1875rem, 2vw, 1.625rem);
+    font-weight: 630;
+    line-height: 1.25;
+    letter-spacing: -0.35px;
+}
+.rr-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 13px;
+    background: var(--separator);
+}
+.rr-tab {
+    flex: auto;
+    font-size: var(--subhead);
+    padding: 6px 12px;
+    color: var(--label);
+}
+.rr-tab:hover {
+    color: var(--accent-text);
+}
+.rr-tab[aria-pressed='true'] {
+    background: var(--bg-cell);
+    font-weight: 600;
+    box-shadow: 0 1px 4px #11182724;
+}
+.rr-grid {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 2.1fr 1fr 0.85fr 1.1fr 0.85fr;
+    padding: 14px 20px;
+    gap: 14px;
+    font-size: var(--subhead);
+    line-height: 1.45;
+    list-style: none;
+}
+.rr-grid strong {
+    font-size: var(--body);
+    font-weight: 600;
+}
+.rr-grid > * {
+    min-width: 0;
+}
+.rr-grid::-webkit-details-marker {
+    display: none;
+}
+.rr-group {
+    border-top: 1px solid var(--separator);
+}
+.rr-group:last-child {
+    border-radius: 0 0 var(--radius) var(--radius);
+    overflow: hidden;
+}
+.rr-group > summary {
+    cursor: pointer;
+}
+.rr-group > summary:focus-visible {
+    outline-offset: -3px;
+}
+.rr-group[open] > summary,
+.rr-group > summary:hover {
+    background: var(--bg-hover);
+}
+.rr-slo {
+    grid-template-columns: 1.55fr 1fr 1.15fr 1fr 1fr 1fr;
+}
+.rr-span {
+    grid-template-columns: 1fr 2.5fr 1fr 1fr;
+}
+.rr-span b {
+    width: 68px;
+    color: var(--label-2);
+    font-weight: 550;
+}
+.rr-span > div:nth-child(2) {
+    border-left: 2px solid var(--border);
+    padding-left: 13px;
+}
+.rr-code {
+    font: var(--footnote) / 1.6 var(--mono);
+    color: var(--label-2);
+    word-break: break-all;
+}
+.rr-hd {
+    background: var(--bg-inset);
+    color: var(--label-2);
+    font-size: var(--footnote);
+    padding-block: 10px;
+}
+.rr-toggle {
+    color: var(--accent-text);
+    font-size: var(--subhead);
+}
+.rr-toggle:after {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-3px) rotate(45deg);
+    margin-left: 8px;
+}
+.rr-group[open] .rr-toggle:after {
+    transform: rotate(225deg);
+}
+.rr-inside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    background: var(--bg-hover);
+    padding: 14px 22px 20px;
+    border-top: 1px solid var(--separator);
+}
+.rr-inside > .op-row + .op-row {
+    border-top: 1px dashed var(--separator);
+    padding-top: 10px;
+}
+.rr-inside > .rr-stack {
+    gap: 8px;
+}
+.rr-inside > .op-row > * {
+    min-width: 0;
+}
+.rr-empty {
+    padding: 48px 20px;
+    text-align: center;
+    color: var(--label-2);
+}
+.rr-grid progress {
+    width: 82%;
+    max-width: 115px;
+    height: 6px;
+    accent-color: var(--accent-text);
+}
+.rr-group .op-link {
+    max-width: 100%;
+    text-decoration: none;
+}
+.rr-group .op-link:hover {
+    text-decoration: underline;
+}
+.rr-table + div button:disabled,
+.rr-inside button:disabled {
+    color: var(--label-2);
+    cursor: default;
+}
+@media (max-width: 1120px) {
+    .rr-grid {
+        padding-inline: 14px;
+        gap: 10px;
+    }
+    .rr-grid.rr-slo {
+        grid-template-columns: 1.4fr 0.95fr 1fr 1fr 0.9fr 1.15fr;
+    }
+    .rr-slo .op-buttons {
+        gap: 3px;
+    }
+    .rr-slo .rr-toggle:after {
+        margin-left: 3px;
+    }
+}
+@media (max-width: 730px), (min-width: 900px) and (max-width: 945px) {
+    .rr-table > .op-row,
+    .rr-inside {
+        padding: 14px;
+    }
+    .rr-grid,
+    .rr-grid.rr-slo {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 8px;
+    }
+    .rr-grid > *:nth-child(even) {
+        justify-self: end;
+    }
+    .rr-grid.rr-hd {
+        display: none;
+    }
+    .rr-grid:not(.rr-slo, .rr-span) > :nth-child(3):before {
+        content: '周期 / 通知  ';
+        color: var(--label-2);
+    }
+    .rr-grid:not(.rr-slo, .rr-span) > :nth-child(5) {
+        grid-column: 1/-1;
+    }
+    .rr-slo > :nth-child(3):before {
+        content: '异常 / 样本  ';
+        color: var(--label-2);
+    }
+    .rr-slo > :nth-child(4):before {
+        content: '剩余预算  ';
+        color: var(--label-2);
+    }
+    .rr-slo > :nth-child(5):before {
+        content: 'P95  ';
+        color: var(--label-2);
+    }
+    .rr-slo > :nth-child(2) {
+        align-items: flex-end;
+    }
+    .rr-span > div:nth-child(2) {
+        max-width: 160px;
+    }
+    .rr-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 0;
+        padding: 15px 0;
+    }
+    .rr-stats > div:nth-child(3) {
+        border-left: 0;
+    }
+    .rr-tab {
+        padding: 6px;
+    }
+    .rr-inside .op-tools input {
+        width: 100%;
+    }
+}

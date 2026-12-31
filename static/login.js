@@ -1,6 +1,6 @@
 (() => {
     // Remove the legacy browser-stored machine credential from earlier versions.
-    sessionStorage.removeItem('aiOnCallApiKey');
+    try { sessionStorage.removeItem('aiOnCallApiKey'); } catch { /* Storage is optional. */ }
 
     const form = document.getElementById('loginForm');
     const username = document.getElementById('username');
@@ -12,13 +12,29 @@
 
     const showError = (message) => {
         error.textContent = message || '';
+        if (message) form.setAttribute('aria-describedby', 'loginError');
+        else form.removeAttribute('aria-describedby');
     };
+
+    if (window.location.search && new URLSearchParams(window.location.search).get('sso') === 'failed') {
+        showError('企业登录失败或已过期，请重新登录或联系管理员。');
+        history.replaceState(null, '', '/login');
+    }
+    fetch('/api/auth/sso', {cache: 'no-store', credentials: 'same-origin'})
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            const sso = document.getElementById('ssoLogin');
+            if (sso) sso.hidden = !data?.enabled;
+        })
+        .catch(() => {});
 
     const setLoading = (loading) => {
         button.disabled = loading;
-        button.querySelector('span').textContent = loading ? '正在验证...' : '登录工作台';
+        form.setAttribute('aria-busy', String(loading));
+        button.querySelector('span').textContent = loading ? '正在验证…' : '登录工作台';
     };
 
+    form.addEventListener('input', () => { if (error.textContent) showError(''); });
     toggle.addEventListener('click', () => {
         const visible = password.type === 'text';
         password.type = visible ? 'password' : 'text';
@@ -27,9 +43,11 @@
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (button.disabled) return;
         showError('');
         if (!username.value.trim() || !password.value) {
-            showError('请输入账号和密码');
+            showError(!username.value.trim() ? '请输入账号' : '请输入密码');
+            (!username.value.trim() ? username : password).focus();
             return;
         }
 
@@ -61,9 +79,14 @@
                 return;
             }
             const payload = await response.json().catch(() => ({}));
-            showError(payload.detail || '登录失败，请检查账号和密码');
+            if (response.status >= 500) {
+                showError('认证服务暂时不可用，请稍后重试。');
+            } else {
+                showError(typeof payload.detail === 'string' ? payload.detail : '登录失败，请检查账号和密码。');
+                password.focus();
+            }
         } catch (requestError) {
-            showError('暂时无法连接认证服务，请确认后端已经启动');
+            showError('无法连接认证服务，请检查网络后重试。');
         } finally {
             setLoading(false);
         }

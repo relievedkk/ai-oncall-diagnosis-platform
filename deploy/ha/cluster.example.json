@@ -1,0 +1,22 @@
+{
+  "namespace": "oncall",
+  "release": "v3-001",
+  "image": "registry.invalid/oncall/worker@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "runtimeSecret": "oncall-runtime-001",
+  "migrationSecret": "oncall-migrate-001",
+  "catalogConfigMap": "oncall-catalog-001",
+  "uploadsClaim": "oncall-uploads-rwx",
+  "publicHost": "oncall.example.invalid",
+  "milvusHost": "milvus-ha.infra.svc.cluster.local",
+  "managementURL": "https://rabbit-ha.example.invalid",
+  "prometheusURL": "https://prometheus-ha.example.invalid",
+  "clsURL": "https://cls-ha.example.invalid/mcp",
+  "replicas": {"api": 2, "publisher": 2, "critical": 2, "default": 2, "remediation": 2},
+  "failureDomains": {
+    "postgresql": ["zone-a", "zone-b", "zone-c"],
+    "rabbitmq": ["zone-a", "zone-b", "zone-c"],
+    "milvus": ["zone-a", "zone-b", "zone-c"],
+    "uploads": ["zone-a", "zone-b"],
+    "cls": ["zone-a", "zone-b"]
+  }
+}

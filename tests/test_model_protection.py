@@ -74,3 +74,8 @@ async def test_usage_callback_captures_provider_metadata():
     with capture_usage(capture):
         await ModelObserver().on_llm_end(result, run_id="one")
     assert capture.input_tokens == 12 and capture.output_tokens == 3
+    assert capture.calls_with_usage == 1
+    result.generations[0][0].message.usage_metadata = {"input_tokens": 15}
+    with capture_usage(capture):
+        await ModelObserver().on_llm_end(result, run_id="two")
+    assert capture.calls_with_usage == 1 and capture.input_tokens == 12

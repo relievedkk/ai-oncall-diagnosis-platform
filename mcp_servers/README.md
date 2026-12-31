@@ -91,6 +91,16 @@ uv sync --project tools/cls-uploader --python 3.11
 
 使用 `scripts/start-cls-uploader.ps1` 后台启动；查看 `logs/cls-uploader-*.stdout.log` 确认上传结果，使用 `python -m oncall_logging.uploader --stop` 请求停止。`CLS_UPLOAD_ENABLED` 控制启动脚本是否自动启动上传，手动运行上传命令本身即表示执行上传。
 
-Worker 继续以非 root 用户运行；镜像预先创建可写的 `/app/logs`，避免 Docker 自动创建挂载父目录导致 Worker 启动失败。共享目录必须与本机上传器读取的目录一致且允许 UID 10001 写入。若 Docker Desktop 将 Windows 路径映射到虚拟机中的同名空目录，可在本机 `.env` 设置 `CLS_LOG_SPOOL_DOCKER_PATH` 为已验证的 Docker 侧实际路径；本机此次 D 盘对应 `/run/desktop/mnt/d/`，不要未经验证便假设其他安装也使用同一路径。该覆盖只用于卷挂载，不改变本机上传器的读取目录。
+Worker 以 UID 10001 运行。启用 `CLS_LOG_SPOOL_ENABLED` 后，Windows 快速启动、托管启动和版本切换会先从本机日志目录创建一次性标记，再让无网络、无额外权限的临时 Worker 读出并写回标记。只有本机可见且内容一致时才使用该挂载。换盘或移动项目后会根据当前数据根目录重新探测，兼容 Docker Desktop 和本机路径。候选都失败时检查 Docker Desktop 文件共享设置与目录权限，不要给容器增加 root 权限。
+
+直接使用 Compose 时可以在项目根目录运行以下 PowerShell 命令。先构建或准备好对应的本地 Worker 镜像。使用单独的数据根目录时加 `--data-root`，选择其他镜像时加 `--image`。只改当前终端的挂载变量，不改本机上传器读取的路径和 `.env`。
+
+```powershell
+$spool = python -m oncall_ops.spool_mount
+if ($LASTEXITCODE -ne 0) { throw 'Worker 日志共享目录验证失败' }
+$env:CLS_LOG_SPOOL_DOCKER_PATH = $spool
+```
+
+验证过程不连接外部 CLS，不上传已有日志。两端实际传输的只有本次生成的随机标记。
 
 `start-windows.bat` 对 API 依赖健康检查最多尝试 12 次，每次请求限时 5 秒，失败之间等待 5 秒。检查或文档上传失败时返回非零退出码，已启动服务保留供排查，不会清理数据卷。成功提示只确认 API 健康检查通过，不代表 CLS 上传或每个 Worker 已验证；Worker 日志权限可在 Docker 就绪后设置 `ONCALL_DOCKER_TESTS=1` 运行对应集成测试。

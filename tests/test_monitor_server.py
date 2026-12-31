@@ -1,9 +1,14 @@
-from datetime import datetime, timedelta
-
 import httpx
 import pytest
 
 from mcp_servers import monitor_server
+
+
+def matrix(*values):
+    return {
+        "status": "success",
+        "data": {"resultType": "matrix", "result": [{"values": list(values)}] if values else []},
+    }
 
 
 @pytest.mark.asyncio
@@ -23,7 +28,7 @@ def test_request_rate_uses_catalog_query_and_preserves_zero_vs_missing(monkeypat
 
     def query(promql, start, end, step):
         observed.append(promql)
-        return [] if value is None else [{"timestamp": end.isoformat(), "value": value}]
+        return matrix() if value is None else matrix([end.timestamp(), value])
 
     monkeypatch.setattr(monitor_server, "_query_range", query)
     result = monitor_server.query_service_metric(name, "request_rate")
@@ -51,14 +56,12 @@ def test_request_rate_transport_failure_is_not_empty_or_zero_data(monkeypatch):
 
 
 def test_query_service_metric_returns_prometheus_evidence(monkeypatch):
-    now = datetime.now().astimezone()
     monkeypatch.setattr(
         monitor_server,
         "_query_range",
-        lambda query, start, end, step: [
-            {"timestamp": now.isoformat(), "value": 0.1},
-            {"timestamp": (now + timedelta(minutes=1)).isoformat(), "value": 0.2},
-        ],
+        lambda query, start, end, step: matrix(
+            [end.timestamp() - step, 0.1], [end.timestamp(), 0.2]
+        ),
     )
 
     result = monitor_server._query_service_metric(
@@ -92,7 +95,7 @@ def test_query_service_metric_rejects_unknown_metric():
 def test_error_rate_distinguishes_idle_missing_and_valid_zero(monkeypatch, traffic, rate, status):
     def query(promql, start, end, step):
         value = rate if 'status=~"5.."' in promql else traffic
-        return [] if value is None else [{"timestamp": end.isoformat(), "value": value}]
+        return matrix() if value is None else matrix([end.timestamp(), value])
 
     monkeypatch.setattr(monitor_server, "_query_range", query)
     result = monitor_server._query_service_metric("ai-oncall-agent", "error_rate", None, None, "1m")

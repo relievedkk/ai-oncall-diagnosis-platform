@@ -51,6 +51,28 @@ def test_milvus_receives_the_configured_minio_credentials():
     assert services["standalone"]["environment"]["MINIO_SECRET_ACCESS_KEY"] == SAFE_INFRASTRUCTURE["MINIO_SECRET_KEY"]
 
 
+def test_broker_health_check_preserves_first_boot_cookie_ownership():
+    probe = render_services()["rabbitmq"]["healthcheck"]["test"]
+    assert probe[0] == "CMD-SHELL"
+    assert "test -s /var/lib/rabbitmq/.erlang.cookie &&" in probe[1]
+    assert "su-exec rabbitmq rabbitmq-diagnostics" in probe[1]
+
+
+def test_new_install_pins_minio_while_existing_volumes_keep_the_old_reference():
+    from types import SimpleNamespace
+
+    from dotenv import dotenv_values
+
+    from oncall_ops.drill import DEFAULT_MINIO_IMAGE, minio_image
+
+    pinned = dotenv_values(".env.example", interpolate=False)["ONCALL_MINIO_IMAGE"]
+    assert pinned == DEFAULT_MINIO_IMAGE and "@sha256:" in pinned
+    assert render_services(ONCALL_MINIO_IMAGE=pinned)["minio"]["image"] == pinned
+    legacy = render_services(ONCALL_MINIO_IMAGE="")["minio"]["image"]
+    assert legacy == "minio/minio:RELEASE.2023-03-20T20-16-18Z"
+    assert minio_image(SimpleNamespace(environment={"ONCALL_MINIO_IMAGE": legacy})) == legacy
+
+
 def test_diagnosis_policy_and_custom_queue_names_reach_consumers():
     environment = {
         **os.environ,

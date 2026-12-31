@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import secrets
 import time
 import uuid
@@ -9,6 +11,20 @@ from pathlib import Path
 
 from oncall_ops.backup import BackupError, create_backup, extract_files, validate_backup
 from oncall_ops.common import atomic_json
+
+DEFAULT_MINIO_IMAGE = (
+    'milvusdb/minio:RELEASE.2024-12-18T13-15-44Z'
+    '@sha256:1dce27c494a16bae114774f1cec295493f3613142713130c2d22dd5696be6ad3'
+)
+
+
+def minio_image(docker) -> str:
+    """Match Compose, resolving only a local image before creating any resources."""
+    env = getattr(docker, 'environment', None) or {}
+    image = env.get('ONCALL_MINIO_IMAGE', os.getenv('ONCALL_MINIO_IMAGE')) or DEFAULT_MINIO_IMAGE
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,511}', image):
+        raise BackupError('Invalid ONCALL_MINIO_IMAGE reference')
+    return image
 
 
 def restore_isolated(backup: Path, target_root: Path, *, docker, credentials: dict) -> dict:
@@ -136,7 +152,7 @@ def run_drill(root: Path, target_root: Path, *, docker, credentials: dict | None
     docker.run(['info'], timeout=15)
     images = {}
     defaults = {'postgres': 'postgres:16.4-alpine', 'rabbitmq': 'ai-oncall-rabbitmq:4.1-hardened',
-                'etcd': 'quay.io/coreos/etcd:v3.5.18', 'minio': 'minio/minio:RELEASE.2023-03-20T20-16-18Z',
+                'etcd': 'quay.io/coreos/etcd:v3.5.18', 'minio': minio_image(docker),
                 'standalone': 'milvusdb/milvus:v2.5.10'}
     for service, tag in defaults.items():
         images[service] = json.loads(docker.run(['image', 'inspect', tag]))[0]['Id']

@@ -51,6 +51,59 @@ function diagnosisStream(chunks) {
     return app;
 }
 
+test('chat request limit explains how to retry and preserves the question without leaking a proxy response', async () => {
+    const app = loadApp([]);
+    const messages = [];
+    Object.assign(app, {
+        currentMode:'quick', currentChatHistory:[], messageInput:{value:'查所有告警'},
+        isIdentityCurrent:()=>true, updateUI(){}, addLoadingMessage(){}, ensureAuthenticated(){},
+        getRequestHeaders:()=>({}), addMessage:(...args)=>messages.push(args),
+        authFetch:async()=>({ok:false, status:413, async json(){throw Error('proxy content');}})
+    });
+    await app.sendMessage();
+    assert.equal(app.messageInput.value,'查所有告警');
+    assert.equal(app.isStreaming,false);
+    assert.match(messages.at(-1)[1], /缩短查询时间/);
+    assert.doesNotMatch(messages.at(-1)[1], /proxy|HTTP/);
+    assert.equal(messages.at(-1)[3],false);
+});
+
+test('chat streams preserve split Chinese text, ignore tools and never save partial answers as complete', async () => {
+    const text = new TextEncoder();
+    const tool = 'data: {"type":"tool_call","data":{"tool":"query_service_logs"}}\r\n\r\n';
+    const answer = 'data: {"type":"content","data":"日志已查"}\r\n\r\n';
+    for (const last of ['data: {"type":"done","data":{"interaction_id":"reply"}}',
+        'data: {"type":"error","error_code":"context_limit","data":"private"}\n','']) {
+        const app = loadApp([]);
+        const buffer = text.encode(tool + answer + last);
+        const pieces = [buffer.slice(0, text.encode(tool + answer.split('日')[0]).length + 1)];
+        pieces.push(buffer.slice(pieces[0].length));
+        const body = {};
+        const saved = [];
+        let released = false, removed = false;
+        Object.assign(app, {
+            getRequestHeaders:()=>({}), ensureAuthenticated(){}, renderMarkdown:s=>s, scrollToBottom(){},
+            authFetch:async()=>({ok:true,body:{getReader:()=>({
+                read:async()=>pieces.length?{value:pieces.shift(),done:false}:{done:true},
+                releaseLock(){released=true;}
+            })}}),
+            addMessage:()=>({querySelector:()=>body,remove(){removed=true;}}),
+            handleStreamComplete:(_,s)=>saved.push(s), attachFeedback:(_,id)=>saved.push(id)
+        });
+        if (last.includes('done')) {
+            await app.sendStreamMessage('hi');
+            assert.deepEqual(saved,['日志已查','reply']);
+            assert.equal(body.innerHTML,'日志已查');
+        } else {
+            await assert.rejects(app.sendStreamMessage('hi'),
+                error=>last ? /缩短查询时间/.test(error.chatHint) : /Interrupted/.test(error.message));
+            assert.deepEqual(saved,[]);
+            assert.equal(removed,true);
+        }
+        assert.equal(released,true);
+    }
+});
+
 test('diagnosis terminal errors propagate regardless of their message wording', async () => {
     for (const payload of [
         {type: 'error', data: 'provider offline'},
@@ -131,6 +184,9 @@ test('successful login publishes a new identity version before navigation', asyn
     const elements = {};
     for (const id of ['loginForm', 'username', 'password', 'remember', 'loginError', 'loginButton', 'togglePassword']) {
         elements[id] = {value: 'password', addEventListener(name, callback) {this[name] = callback;},
+            setAttribute(key, value) {this[key] = value;},
+            removeAttribute(key) {delete this[key];},
+            focus() {this.focused = true;},
             querySelector() {return {};}};
     }
     let stateAtNavigation;
@@ -142,7 +198,17 @@ test('successful login publishes a new identity version before navigation', asyn
             ? {ok: true, json: async () => ({user: {id: 2}})} : {ok: false}};
     vm.createContext(context);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/login.js'), 'utf8'), context);
+    elements.username.value = '';
     await elements.loginForm.submit({preventDefault() {}});
+    assert.equal(elements.username.focused, true);
+    assert.equal(elements.loginForm['aria-describedby'], 'loginError');
+    assert.equal(stateAtNavigation, undefined);
+    elements.username.value = 'operator';
+    elements.loginForm.input();
+    assert.equal(elements.loginError.textContent, '');
+    assert.equal(elements.loginForm['aria-describedby'], undefined);
+    await elements.loginForm.submit({preventDefault() {}});
+    assert.equal(elements.loginForm['aria-busy'], 'false');
     assert.equal(JSON.parse(stateAtNavigation).userId, 2);
     assert.notEqual(JSON.parse(stateAtNavigation).version, 'old');
 });
@@ -258,9 +324,18 @@ test('empty user feedback summary never displays a fabricated resolution rate', 
         feedback_coverage: null, latency_p95_ms: null
     })}));
     app.ensureAuthenticated = () => {};
-    let output;
-    app.addMessage = (role, text) => {output = text;};
+    const panel = {replaceChildren(list) { this.list = list; }};
+    app.testContext.document.getElementById = id => id === 'usageSummary' && panel;
+    app.testContext.document.createElement = () => ({
+        children: [],
+        append(...nodes) { this.children.push(...nodes); }
+    });
+    let chatMessages = 0;
+    app.addMessage = () => {chatMessages++;};
     await app.showUsageSummary();
+    assert.equal(chatMessages, 0);
+    const output = panel.list.children.map(el => el.textContent).join(' ');
+    assert.match(output, /暂无完整样本/);
     assert.match(output, /暂无反馈/);
     assert.doesNotMatch(output, /100%/);
 });

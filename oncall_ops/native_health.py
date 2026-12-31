@@ -9,25 +9,21 @@ import subprocess
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import Request
 
-
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+from .http_probe import LOCAL_HOSTS, open_check
 
 
 def _validate_local(url):
     parsed = urlsplit(url)
-    if (parsed.scheme not in {'http', 'https'} or parsed.hostname not in {'127.0.0.1', 'localhost', '::1'}
-            or parsed.username or parsed.password or parsed.fragment):
+    if (parsed.scheme not in {'http', 'https'} or parsed.hostname not in LOCAL_HOSTS
+            or parsed.username is not None or parsed.password is not None or parsed.fragment):
         raise ValueError('Native health requires a local HTTP(S) URL without embedded credentials')
 
 
 def open_http(request, timeout=3):
     """Refuse redirects and environment proxies before sending any credentials."""
-    _validate_local(request.full_url)
-    return build_opener(ProxyHandler({}), _NoRedirect()).open(request, timeout=timeout)
+    return open_check(request, timeout=timeout)
 
 
 def protocol_http_client(**options):

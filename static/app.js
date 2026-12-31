@@ -18,7 +18,8 @@ class AIOnCallApp {
         this.initMarkdown();
         this.checkAndSetCentered();
         this.renderChatHistory();
-        this.resumePendingDiagnosis();
+        if (!currentUser.restricted) this.resumePendingDiagnosis();
+        this.workspace = new OnCallWorkspace.Controller(this);
     }
 
     // 初始化Markdown配置
@@ -50,7 +51,6 @@ class AIOnCallApp {
                             }
                         });
                     }
-                    console.log('Markdown 渲染库初始化成功');
                 } catch (e) {
                     console.error('Markdown 配置失败:', e);
                 }
@@ -76,7 +76,7 @@ class AIOnCallApp {
             return DOMPurify.sanitize(html, {
                 USE_PROFILES: { html: true },
                 ALLOW_DATA_ATTR: false,
-                FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'option', 'meta', 'link'],
+                FORBID_TAGS: ['img', 'video', 'source', 'audio', 'picture', 'track', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'option', 'meta', 'link'],
                 FORBID_ATTR: ['style']
             });
         } catch (e) {
@@ -122,7 +122,9 @@ class AIOnCallApp {
         this.currentUserRole = document.getElementById('currentUserRole');
         this.currentUserAvatar = document.getElementById('currentUserAvatar');
         this.logoutBtn = document.getElementById('logoutBtn');
-        if (this.currentUser?.role === 'admin' && this.logoutBtn?.parentNode) {
+        this.usageDialog = document.getElementById('usageDialog');
+        this.deleteDialog = document.getElementById('deleteDialog');
+        if (this.currentUser?.role === 'admin' && !this.currentUser.restricted && this.logoutBtn?.parentNode) {
             const usageButton = document.createElement('button');
             usageButton.type = 'button';
             usageButton.className = 'usage-summary-btn';
@@ -134,7 +136,12 @@ class AIOnCallApp {
                 <svg class="usage-summary-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>`;
-            usageButton.onclick = () => this.showUsageSummary();
+            usageButton.setAttribute('aria-haspopup', 'dialog');
+            usageButton.onclick = () => {
+                this.workspace?.menu(false);
+                this.usageDialog.showModal();
+                this.showUsageSummary();
+            };
             this.logoutBtn.parentNode.insertBefore(usageButton, this.logoutBtn);
         }
         
@@ -164,9 +171,10 @@ class AIOnCallApp {
         }
         if (this.healthInspectionBtn) {
             this.healthInspectionBtn.addEventListener('click', () => {
+                this.workspace?.navigate('assistant');
                 if (this.isStreaming) return;
-                this.messageInput.value = '主动检查所有服务的存活状态、CPU、内存、延迟、错误率和近期异常日志';
-                this.sendMessage();
+                this.newChat(true);
+                this.sendMessage('主动检查所有服务的存活状态、CPU、内存、延迟、错误率和近期异常日志');
             });
         }
         
@@ -174,6 +182,7 @@ class AIOnCallApp {
         if (this.modeSelectorBtn) {
             this.modeSelectorBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                this.closeToolsMenu();
                 this.toggleModeDropdown();
             });
         }
@@ -185,6 +194,7 @@ class AIOnCallApp {
                 const mode = item.getAttribute('data-mode');
                 this.selectMode(mode);
                 this.closeModeDropdown();
+                this.modeSelectorBtn.focus();
             });
         });
         
@@ -202,8 +212,9 @@ class AIOnCallApp {
         }
         
         if (this.messageInput) {
-            this.messageInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+            this.messageInput.addEventListener('input', () => this.resizeComposer());
+            this.messageInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     this.sendMessage();
                 }
@@ -214,6 +225,7 @@ class AIOnCallApp {
         if (this.toolsBtn) {
             this.toolsBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                this.closeModeDropdown();
                 this.toggleToolsMenu();
             });
         }
@@ -225,6 +237,7 @@ class AIOnCallApp {
                     this.fileInput.click();
                 }
                 this.closeToolsMenu();
+                this.toolsBtn.focus();
             });
         }
         
@@ -239,6 +252,19 @@ class AIOnCallApp {
         
         if (this.fileInput) {
             this.fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+        }
+
+        for (const trigger of [this.modeSelectorBtn, this.toolsBtn]) {
+            if (!trigger) continue;
+            const area = trigger.parentElement;
+            const close = () => trigger === this.toolsBtn ? this.closeToolsMenu() : this.closeModeDropdown();
+            area.addEventListener('focusout', e => { if (!area.contains(e.relatedTarget)) close(); });
+            area.addEventListener('keydown', e => {
+                if (e.key !== 'Escape' || trigger.getAttribute('aria-expanded') !== 'true') return;
+                e.stopPropagation();
+                close();
+                trigger.focus();
+            });
         }
 
         if (this.logoutBtn) {
@@ -306,6 +332,15 @@ class AIOnCallApp {
 
     invalidateIdentity(redirect = true) {
         this.identityInvalidated = true;
+        this.workspace?.dispose();
+        for (const dialog of [this.usageDialog, this.deleteDialog]) {
+            dialog?.close();
+            dialog?.replaceChildren();
+        }
+        if (this.notification) {
+            clearTimeout(this.notificationTimer);
+            this.notification.textContent = '';
+        }
         this.diagnosisClient?.stop(true);
         for (const controller of this.requestControllers || []) controller.abort();
         this.requestControllers?.clear();
@@ -341,7 +376,6 @@ class AIOnCallApp {
         }
         if (!response.body || !response.ok) {
             this.requestControllers?.delete(controller);
-            if (!response.ok) controller.abort();
         }
         // Cookies may change while a body or stream is still being received.
         return new Proxy(response, {get: (target, property) => {
@@ -436,7 +470,7 @@ class AIOnCallApp {
         if (this.toolsMenu && this.toolsBtn) {
             const wrapper = this.toolsBtn.closest('.tools-btn-wrapper');
             if (wrapper) {
-                wrapper.classList.toggle('active');
+                this.toolsBtn.setAttribute('aria-expanded', String(wrapper.classList.toggle('active')));
             }
         }
     }
@@ -447,13 +481,15 @@ class AIOnCallApp {
             const wrapper = this.toolsBtn.closest('.tools-btn-wrapper');
             if (wrapper) {
                 wrapper.classList.remove('active');
+                this.toolsBtn.setAttribute('aria-expanded', 'false');
             }
         }
     }
 
     // 新建对话
-    newChat() {
+    newChat(keepDraft = false) {
         if (!this.isIdentityCurrent()) return;
+        this.workspace?.navigate('assistant');
         if (this.isStreaming) {
             this.showNotification('请等待当前对话完成后再新建对话', 'warning');
             return;
@@ -475,7 +511,7 @@ class AIOnCallApp {
         this.isStreaming = false;
         
         // 清空输入框
-        if (this.messageInput) {
+        if (this.messageInput && !keepDraft) {
             this.messageInput.value = '';
         }
         
@@ -500,10 +536,6 @@ class AIOnCallApp {
         // 重新设置居中样式（确保对话框居中显示）
         this.checkAndSetCentered();
         
-        // 确保容器有过渡动画
-        if (this.chatContainer) {
-            this.chatContainer.style.transition = 'all 0.5s ease';
-        }
         
         // 更新历史对话列表
         this.renderChatHistory();
@@ -630,7 +662,7 @@ class AIOnCallApp {
                     </svg>
                     <span class="history-item-title">${this.escapeHtml(history.title)}</span>
                 </button>
-                <button class="history-item-delete" data-history-id="${history.id}" title="删除">
+                <button class="history-item-delete" type="button" aria-haspopup="dialog" title="删除对话">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                     </svg>
@@ -647,9 +679,17 @@ class AIOnCallApp {
             
             // 删除历史对话
             const deleteBtn = historyItem.querySelector('.history-item-delete');
+            deleteBtn.setAttribute('aria-label', '删除对话 ' + history.title);
             deleteBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.deleteChatHistory(history.id);
+                if (!this.isIdentityCurrent()) return;
+                const dialog = this.deleteDialog;
+                document.getElementById('deletePrompt').textContent = '删除后将无法恢复“' + history.title + '”。';
+                dialog.returnValue = '';
+                dialog.addEventListener('close', () => {
+                    if (dialog.returnValue === 'delete' && this.isIdentityCurrent()) this.deleteChatHistory(history.id);
+                }, {once: true});
+                dialog.showModal();
             });
             
             this.chatHistoryList.appendChild(historyItem);
@@ -659,6 +699,7 @@ class AIOnCallApp {
     // 加载历史对话
     async loadChatHistory(historyId) {
         if (!this.isIdentityCurrent()) return;
+        this.workspace?.navigate('assistant');
         const history = this.chatHistories.find(h => h.id === historyId);
         if (!history) {
             return;
@@ -710,7 +751,7 @@ class AIOnCallApp {
                         // 否则使用localStorage的历史记录
                         this.currentChatHistory = [...history.messages];
                         history.messages.forEach(msg => {
-                            this.addMessage(msg.type, msg.content, false, false);
+                            this.restoreMessage(msg);
                         });
                     }
                 }
@@ -724,7 +765,7 @@ class AIOnCallApp {
                 if (this.chatMessages) {
                     this.chatMessages.innerHTML = '';
                     history.messages.forEach(msg => {
-                        this.addMessage(msg.type, msg.content, false, false);
+                        this.restoreMessage(msg);
                     });
                 }
             }
@@ -739,7 +780,7 @@ class AIOnCallApp {
             if (this.chatMessages) {
                 this.chatMessages.innerHTML = '';
                 history.messages.forEach(msg => {
-                    this.addMessage(msg.type, msg.content, false, false);
+                    this.restoreMessage(msg);
                 });
             }
         }
@@ -802,7 +843,7 @@ class AIOnCallApp {
         if (this.modeSelectorBtn && this.modeDropdown) {
             const wrapper = this.modeSelectorBtn.closest('.mode-selector-wrapper');
             if (wrapper) {
-                wrapper.classList.toggle('active');
+                this.modeSelectorBtn.setAttribute('aria-expanded', String(wrapper.classList.toggle('active')));
             }
         }
     }
@@ -813,6 +854,7 @@ class AIOnCallApp {
             const wrapper = this.modeSelectorBtn.closest('.mode-selector-wrapper');
             if (wrapper) {
                 wrapper.classList.remove('active');
+                this.modeSelectorBtn.setAttribute('aria-expanded', 'false');
             }
         }
     }
@@ -826,13 +868,15 @@ class AIOnCallApp {
         
         this.currentMode = mode;
         this.updateUI();
-        
-        const modeNames = {
-            'quick': '快速',
-            'stream': '流式'
-        };
-        
-        this.showNotification(`已切换到${modeNames[mode]}模式`, 'info');
+    }
+
+    resizeComposer() {
+        const input = this.messageInput;
+        if (!input?.style) return;
+        input.style.height = 'auto';
+        input.style.height = input.scrollHeight + 'px';
+        const counter = document.getElementById('composeCount');
+        if (counter) counter.textContent = input.value.length + ' / ' + input.maxLength;
     }
 
     // 更新UI
@@ -851,6 +895,7 @@ class AIOnCallApp {
         const dropdownItems = document.querySelectorAll('.dropdown-item');
         dropdownItems.forEach(item => {
             const mode = item.getAttribute('data-mode');
+            item.setAttribute('aria-pressed', String(mode === this.currentMode));
             if (mode === this.currentMode) {
                 item.classList.add('active');
             } else {
@@ -862,11 +907,13 @@ class AIOnCallApp {
         if (this.sendButton) {
             this.sendButton.disabled = this.isStreaming;
         }
+        if (this.healthInspectionBtn) this.healthInspectionBtn.disabled = this.isStreaming;
+        if (this.aiOpsSidebarBtn) this.aiOpsSidebarBtn.disabled = this.isStreaming;
         
         // 更新输入框状态
         if (this.messageInput) {
             this.messageInput.disabled = this.isStreaming;
-            this.messageInput.placeholder = '向 AI OnCall 描述你的运维问题';
+            this.resizeComposer();
         }
     }
 
@@ -882,12 +929,9 @@ class AIOnCallApp {
     }
 
     // 发送消息
-    async sendMessage() {
+    async sendMessage(preset = '') {
         if (!this.isIdentityCurrent()) return;
-        let message = '';
-        if (this.messageInput) {
-            message = this.messageInput.value.trim();
-        }
+        const message = preset || this.messageInput?.value.trim() || '';
         
         if (!message) {
             this.showNotification('请输入消息内容', 'warning');
@@ -903,7 +947,7 @@ class AIOnCallApp {
         this.addMessage('user', message);
         
         // 清空输入框
-        if (this.messageInput) {
+        if (this.messageInput && !preset) {
             this.messageInput.value = '';
         }
 
@@ -918,8 +962,12 @@ class AIOnCallApp {
                 await this.sendStreamMessage(message);
             }
         } catch (error) {
-            console.error('发送消息失败:', error);
-            this.addMessage('assistant', '抱歉，发送消息时出现错误：' + error.message);
+            if (!this.isIdentityCurrent()) return;
+            if (!preset && this.messageInput && !this.messageInput.value) {
+                this.messageInput.value = message;
+            }
+            const reason = error.chatHint || '对话中断，请检查连接后重试。';
+            this.addMessage('assistant', reason, false, false);
         } finally {
             this.isStreaming = false;
             this.updateUI();
@@ -930,6 +978,32 @@ class AIOnCallApp {
                 this.renderChatHistory(); // 更新历史对话列表显示
             }
         }
+    }
+
+    chatFailure(status, data = {}) {
+        // Do not render proxy HTML, exception details or untrusted JSON as Markdown.
+        const error = new Error('Chat request failed');
+        const code = data?.error_code;
+        if (status === 413 || code === 'context_limit') {
+            error.chatHint = '问题或查询结果过长。请先查一个服务，或缩短查询时间范围后重试。';
+        } else if (code === 'shared_model_quota_exceeded' || status === 429) {
+            const wait = Number(data?.retry_after);
+            const retry = Number.isInteger(wait) && wait > 0 ? wait + ' 秒后' : '稍后';
+            error.chatHint = (code === 'shared_model_quota_exceeded' ? '模型额度暂时用完，请' : '请求过于频繁，请') + retry + '重试。';
+        } else if (status === 422) {
+            error.chatHint = '请检查问题内容和长度后重试。';
+        } else {
+            error.chatHint = '对话服务暂时不可用，请稍后重试。';
+        }
+        return error;
+    }
+
+    async checkChatResponse(response) {
+        this.ensureAuthenticated(response);
+        if (response.ok) return;
+        let data;
+        try { data = (await response.json())?.data; } catch { /* non-JSON response */ }
+        throw this.chatFailure(response.status, data);
     }
 
     // 发送快速消息（普通对话）
@@ -949,14 +1023,9 @@ class AIOnCallApp {
                     Question: message
                 })
             });
-            this.ensureAuthenticated(response);
-
-            if (!response.ok) {
-                throw new Error(`HTTP错误: ${response.status}`);
-            }
+            await this.checkChatResponse(response);
 
             const data = await response.json();
-            console.log('[sendQuickMessage] 响应数据:', JSON.stringify(data));
             
             // 移除等待提示消息
             if (loadingMessage && loadingMessage.parentNode) {
@@ -974,7 +1043,7 @@ class AIOnCallApp {
                     this.attachFeedback(element, chatResponse.interaction_id);
                 } else if (chatResponse && chatResponse.errorMessage) {
                     // 业务错误
-                    throw new Error(chatResponse.errorMessage);
+                    throw this.chatFailure(data.code, chatResponse);
                 } else {
                     // 兜底：尝试显示任何可用内容
                     const fallbackAnswer = chatResponse?.answer || chatResponse?.errorMessage || '服务返回了空内容';
@@ -982,7 +1051,7 @@ class AIOnCallApp {
                 }
             } else {
                 // HTTP 成功但业务失败
-                throw new Error(data.message || '请求失败');
+                throw this.chatFailure(data.code, data.data);
             }
         } catch (error) {
             // 出错时也要移除等待提示消息
@@ -993,164 +1062,100 @@ class AIOnCallApp {
         }
     }
 
-    // 发送流式消息
     async sendStreamMessage(message) {
+        const response = await this.authFetch(`${this.apiBaseUrl}/chat_stream`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: this.getRequestHeaders({'Content-Type': 'application/json'}),
+            body: JSON.stringify({Id: this.sessionId, Question: message})
+        });
+        await this.checkChatResponse(response);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const element = this.addMessage('assistant', '正在分析问题…', true);
+        const body = element?.querySelector('.message-content');
+        const toolStatus = {
+            query_prometheus_alerts: '已查询活跃告警',
+            list_monitored_services: '已核对服务目录',
+            query_service_logs: '已查询服务日志',
+            query_service_metric: '已查询监控指标',
+            retrieve_knowledge: '已检索知识库'
+        };
+        let answer = '';
+        let buffer = '';
         try {
-            const response = await this.authFetch(`${this.apiBaseUrl}/chat_stream`, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: this.getRequestHeaders({
-                    'Content-Type': 'application/json',
-                }),
-                body: JSON.stringify({
-                    Id: this.sessionId,
-                    Question: message
-                })
-            });
-            this.ensureAuthenticated(response);
-
-            if (!response.ok) {
-                throw new Error(`HTTP错误: ${response.status}`);
-            }
-            
-            // 创建助手消息元素
-            const assistantMessageElement = this.addMessage('assistant', '', true);
-            let fullResponse = '';
-
-            // 处理流式响应
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = '';
-            let currentEvent = '';
-
-            try {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    
-                    if (done) {
-                        // 流结束，使用统一的处理方法
-                        this.handleStreamComplete(assistantMessageElement, fullResponse);
-                        break;
+            while (true) {
+                const {done, value} = await reader.read();
+                buffer += decoder.decode(value, {stream: !done});
+                const lines = buffer.split('\n');
+                buffer = done ? '' : lines.pop();
+                for (const line of lines) {
+                    if (!line.startsWith('data:')) continue;
+                    const raw = line.slice(5).trim();
+                    if (!raw) continue;
+                    const event = raw === '[DONE]' ? {type: 'done'} : JSON.parse(raw);
+                    if (event.type === 'error') throw this.chatFailure(0, event);
+                    if (event.type === 'done') {
+                        if (!answer.trim()) throw this.chatFailure(503);
+                        this.handleStreamComplete(element, answer);
+                        this.attachFeedback(element, event.data?.interaction_id);
+                        return;
                     }
-
-                    // 解码数据并添加到缓冲区
-                    buffer += decoder.decode(value, { stream: true });
-                    
-                    // 按行分割处理
-                    const lines = buffer.split('\n');
-                    // 保留最后一行（可能不完整）
-                    buffer = lines.pop() || '';
-                    
-                    for (const line of lines) {
-                        if (line.trim() === '') continue;
-                        
-                        console.log('[SSE调试] 收到行:', line);
-                        
-                        // 解析SSE格式
-                        if (line.startsWith('id:')) {
-                            console.log('[SSE调试] 解析到ID');
-                            continue;
-                        } else if (line.startsWith('event:')) {
-                            // 兼容 "event:message" 和 "event: message" 两种格式
-                            currentEvent = line.substring(6).trim();
-                            console.log('[SSE调试] 解析到事件类型:', currentEvent);
-                            // 注意：后端统一使用 "message" 事件名，真正的类型在 data 的 JSON 中
-                            continue;
-                        } else if (line.startsWith('data:')) {
-                            // 兼容 "data:xxx" 和 "data: xxx" 两种格式
-                            const rawData = line.substring(5).trim();
-                            console.log('[SSE调试] 解析到数据, currentEvent:', currentEvent, ', rawData:', rawData);
-                            
-                            // 兼容旧格式 [DONE] 标记
-                            if (rawData === '[DONE]') {
-                                // 流结束标记，将内容转换为Markdown渲染
-                                this.handleStreamComplete(assistantMessageElement, fullResponse);
-                                return;
-                            }
-                            
-                            // 处理 SSE 数据
-                            try {
-                                // 尝试解析为 SseMessage 格式的 JSON
-                                const sseMessage = JSON.parse(rawData);
-                                console.log('[SSE调试] 解析JSON成功:', sseMessage);
-                                
-                                if (sseMessage && typeof sseMessage.type === 'string') {
-                                    if (sseMessage.type === 'content') {
-                                        const content = sseMessage.data || '';
-                                        fullResponse += content;
-                                        console.log('[SSE调试] 添加内容:', content);
-                                        
-                                        // 实时渲染 Markdown
-                                        if (assistantMessageElement) {
-                                            const messageContent = assistantMessageElement.querySelector('.message-content');
-                                            messageContent.innerHTML = this.renderMarkdown(fullResponse);
-                                            // 高亮代码块
-                                            this.highlightCodeBlocks(messageContent);
-                                            this.scrollToBottom();
-                                        }
-                                    } else if (sseMessage.type === 'done') {
-                                        console.log('[SSE调试] 收到done标记，流结束');
-                                        this.handleStreamComplete(assistantMessageElement, fullResponse);
-                                        this.attachFeedback(assistantMessageElement, sseMessage.data?.interaction_id);
-                                        return;
-                                    } else if (sseMessage.type === 'error') {
-                                        console.error('[SSE调试] 收到错误:', sseMessage.data);
-                                        if (assistantMessageElement) {
-                                            const messageContent = assistantMessageElement.querySelector('.message-content');
-                                            messageContent.innerHTML = this.renderMarkdown('错误: ' + (sseMessage.data || '未知错误'));
-                                        }
-                                        return;
-                                    }
-                                } else {
-                                    // 不是标准 SseMessage 格式，尝试兼容处理
-                                    console.log('[SSE调试] 非标准格式，尝试兼容处理');
-                                    fullResponse += rawData;
-                                    if (assistantMessageElement) {
-                                        const messageContent = assistantMessageElement.querySelector('.message-content');
-                                        messageContent.innerHTML = this.renderMarkdown(fullResponse);
-                                        this.highlightCodeBlocks(messageContent);
-                                        this.scrollToBottom();
-                                    }
-                                }
-                            } catch (e) {
-                                // JSON 解析失败，尝试兼容旧格式
-                                console.log('[SSE调试] JSON解析失败，使用兼容模式:', e.message);
-                                if (rawData === '') {
-                                    fullResponse += '\n';
-                                } else {
-                                    fullResponse += rawData;
-                                }
-                                
-                                if (assistantMessageElement) {
-                                    const messageContent = assistantMessageElement.querySelector('.message-content');
-                                    messageContent.innerHTML = this.renderMarkdown(fullResponse);
-                                    this.highlightCodeBlocks(messageContent);
-                                    this.scrollToBottom();
-                                }
-                            }
+                    if (event.type === 'tool_call' && !answer && body) {
+                        const tool = event.data?.tool;
+                        if (Object.hasOwn(toolStatus, tool)) body.textContent = toolStatus[tool] + '，正在分析…';
+                    }
+                    if (event.type === 'content' && typeof event.data === 'string') {
+                        answer += event.data;
+                        if (body) {
+                            body.innerHTML = this.renderMarkdown(answer);
+                            this.scrollToBottom();
                         }
                     }
                 }
-            } finally {
-                reader.releaseLock();
+                // A closed connection without a terminal event is not a complete answer.
+                if (done) throw new Error('Interrupted chat stream');
             }
         } catch (error) {
+            element?.remove();
             throw error;
+        } finally {
+            reader.releaseLock();
         }
     }
 
     async showUsageSummary() {
+        const request = Symbol();
+        this.usageRequest = request;
+        const output = document.getElementById('usageSummary');
+        output.textContent = '正在加载使用统计…';
         try {
             const response = await this.authFetch(`${this.apiBaseUrl}/feedback/summary`, {credentials: 'same-origin'});
             this.ensureAuthenticated(response);
             if (!response.ok) throw new Error('summary unavailable');
             const data = await response.json();
-            const rate = data.resolved_rate == null ? '暂无反馈' : `${(data.resolved_rate * 100).toFixed(1)}%`;
-            const coverage = data.feedback_coverage == null ? '暂无可反馈回答' : `${(data.feedback_coverage * 100).toFixed(1)}%`;
-            const latency = data.latency_p95_ms == null ? '暂无完整样本' : `${(data.latency_p95_ms / 1000).toFixed(2)} 秒`;
-            this.addMessage('assistant', `近30天使用统计\n\n- 参与用户：${data.distinct_human_users} 人\n- 请求记录：${data.interactions} 次\n- 有效反馈：${data.feedback_count} 条\n- 已反馈回答中的解决比例：${rate}\n- 反馈覆盖率：${coverage}\n- 回答耗时 P95：${latency}\n\n未提交反馈的回答不计为已解决。`, false, false);
+            if (!this.isIdentityCurrent() || this.usageRequest !== request) return;
+            const rate = value => (value * 100).toFixed(1) + '%';
+            const rows = [
+                ['参与用户', data.distinct_human_users + ' 人'],
+                ['请求记录', data.interactions + ' 次'],
+                ['有效反馈', data.feedback_count + ' 条'],
+                ['解决比例', data.resolved_rate == null ? '暂无反馈' : rate(data.resolved_rate)],
+                ['反馈覆盖率', data.feedback_coverage == null ? '暂无可反馈回答' : rate(data.feedback_coverage)],
+                ['回答耗时 P95', data.latency_p95_ms == null ? '暂无完整样本' : (data.latency_p95_ms / 1000).toFixed(1) + ' 秒']
+            ];
+            const list = document.createElement('dl');
+            for (const [name, value] of rows) {
+                const term = document.createElement('dt');
+                const description = document.createElement('dd');
+                term.textContent = name;
+                description.textContent = value;
+                list.append(term, description);
+            }
+            output.replaceChildren(list);
         } catch (error) {
-            this.addMessage('assistant', '使用统计暂时无法加载，请稍后重试。', false, false);
+            if (!this.isIdentityCurrent() || this.usageRequest !== request) return;
+            output.textContent = '暂时无法加载使用统计，请稍后重试。';
         }
     }
 
@@ -1190,6 +1195,26 @@ class AIOnCallApp {
         messageElement.appendChild(controls);
     }
 
+    restoreMessage(message) {
+        const row = this.addMessage(message.type, message.content, false, false);
+        if (message.diagnosisId) {
+            this.linkToJob(row, message.diagnosisId);
+            this.appendDiagnosisReport(row, message.diagnosisReport);
+        }
+    }
+
+    linkToJob(row, id) {
+        if (!this.workspace || !row || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) return;
+        const wrapper = row.querySelector('.message-content-wrapper');
+        if (!wrapper || wrapper.querySelector('.oc-link')) return;
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'oc-link';
+        link.textContent = '查看诊断详情与交接记录';
+        link.onclick = () => this.workspace.navigate('job/' + id);
+        wrapper.appendChild(link);
+    }
+
     // 添加消息到聊天界面
     addMessage(type, content, isStreaming = false, saveToHistory = true) {
         if (!this.isIdentityCurrent()) return null;
@@ -1215,11 +1240,7 @@ class AIOnCallApp {
         if (type === 'assistant') {
             const messageAvatar = document.createElement('div');
             messageAvatar.className = 'message-avatar';
-            messageAvatar.innerHTML = `
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="white"/>
-                </svg>
-            `;
+            messageAvatar.innerHTML = '<svg class="oc-icon" aria-hidden="true"><use href="#i-spark"/></svg>';
             messageDiv.appendChild(messageAvatar);
         }
 
@@ -1249,8 +1270,6 @@ class AIOnCallApp {
             // 如果是第一条消息，移除居中样式并添加动画
             if (isFirstMessage && this.chatContainer) {
                 this.chatContainer.classList.remove('centered');
-                // 添加动画类
-                this.chatContainer.style.transition = 'all 0.5s ease';
             }
             
             this.scrollToBottom();
@@ -1268,11 +1287,7 @@ class AIOnCallApp {
         // 添加头像图标
         const messageAvatar = document.createElement('div');
         messageAvatar.className = 'message-avatar';
-        messageAvatar.innerHTML = `
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="white"/>
-            </svg>
-        `;
+        messageAvatar.innerHTML = '<svg class="oc-icon" aria-hidden="true"><use href="#i-spark"/></svg>';
         messageDiv.appendChild(messageAvatar);
 
         // 创建消息内容包装器
@@ -1308,7 +1323,6 @@ class AIOnCallApp {
             const isFirstMessage = this.chatMessages.querySelectorAll('.message').length === 1;
             if (isFirstMessage && this.chatContainer) {
                 this.chatContainer.classList.remove('centered');
-                this.chatContainer.style.transition = 'all 0.5s ease';
             }
             
             this.scrollToBottom();
@@ -1364,44 +1378,12 @@ class AIOnCallApp {
     // 显示通知
     showNotification(message, type = 'info') {
         if (!this.isIdentityCurrent()) return;
-        // 创建通知元素
-        const notification = document.createElement('div');
-        notification.className = `notification ${type}`;
+        const notification = document.getElementById('notification');
+        this.notification = notification;
+        clearTimeout(this.notificationTimer);
+        notification.className = 'notification ' + type;
         notification.textContent = message;
-        notification.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 15px 20px;
-            border-radius: 8px;
-            color: white;
-            font-weight: 500;
-            z-index: 10000;
-            animation: slideIn 0.3s ease;
-            max-width: 300px;
-        `;
-
-        // 根据类型设置颜色（Google Material Design配色）
-        const colors = {
-            info: '#1a73e8',
-            success: '#34a853',
-            warning: '#fbbc04',
-            error: '#ea4335'
-        };
-        notification.style.backgroundColor = colors[type] || colors.info;
-
-        // 添加到页面
-        document.body.appendChild(notification);
-
-        // 3秒后自动移除
-        setTimeout(() => {
-            notification.style.animation = 'slideOut 0.3s ease';
-            setTimeout(() => {
-                if (notification.parentNode) {
-                    notification.parentNode.removeChild(notification);
-                }
-            }, 300);
-        }, 3000);
+        this.notificationTimer = setTimeout(() => { notification.textContent = ''; }, type === 'error' ? 7000 : 4000);
     }
 
     // 处理文件选择
@@ -1516,239 +1498,255 @@ class AIOnCallApp {
         try {
             await this.sendAIOpsRequest(element, true);
         } catch (error) {
-            if (this.isIdentityCurrent() && error.name !== 'AbortError') {
-                this.updateAIOpsStreamContent(element, error.message);
-            }
+            this.showDiagnosisError(element, error);
         } finally {
             this.isStreaming = false;
             this.updateUI();
         }
     }
 
+    diagnosisPhase(event, progress) {
+        if (event.stage === 'job_created') return '任务已接收，等待执行计划';
+        if (event.stage === 'attempt_failed') return '本次尝试未完成，等待后台更新';
+        if (event.type === 'plan') return event.message || '已生成执行计划';
+        if (event.type === 'step_complete') return progress?.stepCount
+            ? `本次已完成 ${progress.stepCount} 个排查步骤` : '已完成一个排查步骤';
+        if (event.type === 'evidence') return progress?.queryCount
+            ? `已收到 ${progress.queryCount} 项查询结果，正在分析` : '已收到查询结果，正在分析';
+        if (event.type === 'report') return '报告已生成，正在确认任务结果';
+        if (event.type === 'status') return event.message || '正在排查告警';
+        return '正在排查告警';
+    }
+
+    showDiagnosisError(element, error) {
+        // A terminal error can include a useful partial report, already rendered by onUpdate.
+        if (!this.isIdentityCurrent() || error.name === 'AbortError' || this.diagnosisClient?.state?.done) return;
+        const state = this.diagnosisClient?.state;
+        const status = error.status ? `（HTTP ${error.status}）` : '';
+        const content = element?.querySelector('.message-content');
+        if (!content) return;
+        content.classList.remove('loading-message-content');
+        content.textContent = state?.diagnosisId
+            ? `无法继续接收诊断进度${status}。请在任务详情中确认结果，无需重新提交。`
+            : `无法确认诊断任务是否已创建${status}。请检查连接后重试，系统会复用本次请求。`;
+        this.linkToJob(element, state?.diagnosisId);
+    }
+
     // 先持久创建任务，再订阅可恢复的 SSE；首次创建结果不确定时复用幂等键。
     async sendAIOpsRequest(loadingMessageElement, resume = false) {
         const client = this.diagnosisClient || (this.diagnosisClient = this.createDiagnosisClient());
-        client.onUpdate = (state) => {
-            if (!this.isIdentityCurrent()) return;
-            const content = DiagnosisStream.progressText(state);
-            if (state.done) this.updateAIOpsMessage(loadingMessageElement, content, [], state.diagnosisId);
-            else this.updateAIOpsStreamContent(loadingMessageElement, content);
+        const session = this.sessionId;
+        const current = () => this.isIdentityCurrent() && this.sessionId === session;
+        const placeholder = this.messageInput?.placeholder;
+        let clock;
+        client.onUpdate = (state, event) => {
+            if (!current()) return;
+            if (!state.done) {
+                state.phase = this.diagnosisPhase(event, state.progress);
+                this.updateAIOpsStreamContent(loadingMessageElement, state.phase, state);
+                return;
+            }
+            const progress = state.progress;
+            const details = this.diagnosisSteps(progress);
+            const summary = this.diagnosisSummary(progress.diagnosisResult);
+            const body = summary || DiagnosisStream.progressText({progress: {...progress, log: ''}}).trim();
+            const heading = state.error ? '**诊断未完成，请核对执行记录。**' : '';
+            const content = [heading, body].filter(Boolean).join('\n\n') || '诊断已结束，请查看任务详情。';
+            const row = this.updateAIOpsMessage(loadingMessageElement, content, details, state.diagnosisId,
+                summary ? progress.report : null);
+            if (row && summary) this.explainDiagnosisIssues(row, state.diagnosisId, progress.diagnosisResult);
         };
         client.onRetry = delay => {
-            if (!this.isIdentityCurrent()) return;
-            this.updateAIOpsStreamContent(loadingMessageElement, DiagnosisStream.progressText(client.state) +
-                `\n\n连接中断，后台任务继续运行；${delay / 1000} 秒后自动重连。`);
+            if (!current()) return;
+            const notice = client.state?.diagnosisId ? '进度连接中断，无需重新提交' : '正在确认任务是否已创建';
+            this.updateAIOpsStreamContent(loadingMessageElement, `${notice}，${delay / 1000} 秒后自动重连`, client.state);
         };
-        if (resume && client.state) {
-            this.updateAIOpsStreamContent(loadingMessageElement, DiagnosisStream.progressText(client.state));
-        }
         try {
-            const state = await (resume ? client.resume() : client.start({session_id: this.sessionId}));
+            const pending = resume ? client.resume() : client.start({session_id: session});
+            const active = client.state;
+            if (active && !active.done) {
+                // Persist the original start time alongside the SSE cursor for refresh and reconnect.
+                if (!Number.isFinite(active.startedAt)) {
+                    active.startedAt = Date.now();
+                    client.save();
+                }
+                this.updateAIOpsStreamContent(loadingMessageElement,
+                    active.phase || (resume ? '正在恢复诊断进度' : '正在提交诊断任务'), active);
+                const elapsed = loadingMessageElement?.querySelector?.('.diagnosis-elapsed');
+                if (elapsed) {
+                    const tick = () => {
+                        if (!current() || client.state?.done) return;
+                        const seconds = Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000));
+                        elapsed.textContent = `已用 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+                        // The POST can succeed long before the first SSE event.
+                        this.linkToJob(loadingMessageElement, client.state?.diagnosisId);
+                    };
+                    tick();
+                    clock = setInterval(tick, 1000);
+                }
+            }
+            // Keep the submit lock, but let people prepare a follow-up while the worker runs.
+            if (this.messageInput) {
+                this.messageInput.disabled = false;
+                this.messageInput.placeholder = '可以先写下追问，诊断结束后再发送';
+            }
+            const state = await pending;
             if (state?.error) throw new Error(state.error);
         } catch (error) {
             if (error.status === 401) this.invalidateIdentity();
             throw error;
-        }
-    }
-    // 更新智能运维流式内容（实时显示）
-    updateAIOpsStreamContent(messageElement, content) {
-        if (!this.isIdentityCurrent()) return;
-        if (!messageElement) return;
-        
-        // 添加 aiops-message 类
-        messageElement.classList.add('aiops-message');
-        
-        const messageContentWrapper = messageElement.querySelector('.message-content-wrapper');
-        if (messageContentWrapper) {
-            let messageContent = messageContentWrapper.querySelector('.message-content');
-            if (!messageContent) {
-                messageContent = document.createElement('div');
-                messageContent.className = 'message-content';
-                messageContentWrapper.appendChild(messageContent);
-            }
-            // 流式显示时使用纯文本
-            messageContent.textContent = content;
-            this.scrollToBottom();
+        } finally {
+            if (clock != null) clearInterval(clock);
+            if (this.messageInput) this.messageInput.placeholder = placeholder;
         }
     }
 
-    // 更新智能运维消息（带折叠详情）
-    updateAIOpsMessage(messageElement, response, details, diagnosisId = null) {
-        if (!this.isIdentityCurrent()) return;
-        console.log('updateAIOpsMessage 被调用');
-        console.log('messageElement:', messageElement);
-        console.log('response:', response);
-        console.log('response length:', response ? response.length : 0);
-        console.log('details:', details);
-        
-        if (!messageElement) {
-            // 如果没有传入消息元素，则创建新消息
-            console.log('messageElement 为空，创建新消息');
-            return this.addAIOpsMessage(response, details);
-        }
+    diagnosisSteps(progress) {
+        return (progress?.log || '').split('\n')
+            .map(line => line.replace(/^#{1,6}\s+/, '').trim()).filter(Boolean);
+    }
 
-        // 添加aiops-message类
+    // Preserve the disclosure and keyboard focus as new events arrive. Never render tool text as HTML.
+    updateDiagnosisEvents(row, steps) {
+        if (!steps?.length) return;
+        const wrapper = row.querySelector('.message-content-wrapper');
+        let details = wrapper.querySelector('.diagnosis-events');
+        if (!details) {
+            details = document.createElement('details');
+            details.className = 'diagnosis-events';
+            const toggle = document.createElement('summary');
+            toggle.textContent = '查看执行记录';
+            details.append(toggle, document.createElement('div'));
+            wrapper.appendChild(details);
+        }
+        details.lastElementChild.textContent = steps.join('\n');
+    }
+
+    updateAIOpsStreamContent(messageElement, phase, state) {
+        if (!this.isIdentityCurrent() || !messageElement) return;
+        const content = messageElement.querySelector('.message-content');
+        if (!content) return;
         messageElement.classList.add('aiops-message');
-
-        // 获取消息内容包装器
-        const messageContentWrapper = messageElement.querySelector('.message-content-wrapper');
-        if (!messageContentWrapper) {
-            console.error('未找到 message-content-wrapper');
-            return;
+        let stage = content.querySelector('.diagnosis-phase');
+        if (!stage) {
+            stage = document.createElement('strong');
+            stage.className = 'diagnosis-phase';
+            stage.setAttribute('role', 'status');
+            const elapsed = document.createElement('span');
+            elapsed.className = 'diagnosis-elapsed';
+            elapsed.setAttribute('role', 'timer');
+            elapsed.setAttribute('aria-live', 'off');
+            content.replaceChildren(stage, elapsed);
         }
+        stage.textContent = phase;
+        this.linkToJob(messageElement, state?.diagnosisId);
+        this.updateDiagnosisEvents(messageElement, this.diagnosisSteps(state?.progress));
+    }
 
-        // 清空现有内容（保留消息内容容器）
-        const messageContent = messageContentWrapper.querySelector('.message-content');
-        if (!messageContent) {
-            console.error('未找到 message-content');
-            return;
+    diagnosisSummary(result) {
+        const labels = {
+            diagnosed: '诊断结论待人工复核', insufficient_evidence: '证据不足',
+            budget_exhausted: '诊断预算耗尽', dependency_failed: '诊断依赖失败',
+            no_active_alerts: '当前范围无活跃告警'
+        };
+        if (result?.schema_version !== 1 || !Object.hasOwn(labels, result.outcome)) return '';
+        // Treat model fields as text even when they contain Markdown links, HTML or headings.
+        const clean = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim()
+            .replace(/[\\`*_{}\[\]()#+.!|<>~&-]/g, '\\$&') : '';
+        const lines = ['## ' + labels[result.outcome], clean(result.summary)];
+        const list = (title, values) => {
+            if (!Array.isArray(values)) return;
+            const items = [...new Set(values.map(clean).filter(Boolean))].slice(0, 3);
+            if (items.length) lines.push('**' + title + '**\n' + items.map(text => '- ' + text).join('\n'));
+        };
+        if (Array.isArray(result.observations)) {
+            list('关键观察', result.observations.filter(item =>
+                Array.isArray(item?.evidence_refs) && item.evidence_refs.some(ref => typeof ref === 'string' && ref.trim())
+            ).map(item => item.text));
         }
+        list('待补证据', result.missing_evidence);
+        list('诊断限制', result.limitations);
+        list('建议检查', result.next_checks);
+        return lines.filter(Boolean).join('\n\n');
+    }
 
-        // 移除加载动画相关的类和内容
-        messageContent.classList.remove('loading-message-content');
-        messageContent.textContent = '';
-        
-        // 移除加载图标（如果存在）
-        const loadingIcon = messageContent.querySelector('.loading-spinner-icon');
-        if (loadingIcon) {
-            loadingIcon.remove();
+    async explainDiagnosisIssues(row, id, result) {
+        const issues = Array.isArray(result.validation_issues) ? result.validation_issues : [];
+        const note = document.createElement('p');
+        note.className = 'diagnosis-validation';
+        const content = row.querySelector('.message-content');
+        if (issues.length) {
+            note.textContent = `有 ${issues.length} 条校验提示，请在诊断详情中核对。`;
+            content.appendChild(note);
         }
-
-        // 详情部分（可折叠）- 先显示
-        if (details && details.length > 0) {
-            // 检查是否已存在详情容器
-            let detailsContainer = messageElement.querySelector('.aiops-details');
-            if (!detailsContainer) {
-                detailsContainer = document.createElement('div');
-                detailsContainer.className = 'aiops-details';
-                messageContentWrapper.insertBefore(detailsContainer, messageContent);
-            } else {
-                // 清空现有详情
-                detailsContainer.innerHTML = '';
+        if (!this.workspace?.api || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) ||
+            result.outcome === 'no_active_alerts') return;
+        try {
+            const job = await this.workspace.api('jobs/' + id);
+            if (!this.isIdentityCurrent() || !content.isConnected || job.diagnosis_id !== id) return;
+            const readings = OnCallWorkspace.scanReadings(job);
+            if (readings.length) {
+                const section = document.createElement('section');
+                const heading = document.createElement('strong');
+                heading.textContent = '诊断时的采样 · 近 15 分钟';
+                const list = document.createElement('ul');
+                for (const line of readings) {
+                    const item = document.createElement('li');
+                    item.textContent = line;
+                    list.appendChild(item);
+                }
+                section.append(heading, list);
+                content.querySelector('h2')?.after(section);
             }
+            const demo = OnCallWorkspace.demoLogIssues({...job, diagnosis_result: result});
+            if (!demo.length) return;
+            const other = issues.length - demo.length;
+            note.textContent = '演练日志仅供参考，未用于确认根因。' +
+                (other > 0 ? `另有 ${other} 条校验提示，请在诊断详情中核对。` : '');
+        } catch { /* Preserve the neutral warning if full evidence is unavailable. */ }
+    }
 
-            const detailsToggle = document.createElement('div');
-            detailsToggle.className = 'details-toggle';
-            detailsToggle.innerHTML = `
-                <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>查看详细步骤 (${details.length}条)</span>
-            `;
+    appendDiagnosisReport(row, report) {
+        if (!row || typeof report !== 'string' || !report.trim()) return;
+        const details = document.createElement('details');
+        details.className = 'diagnosis-report';
+        const toggle = document.createElement('summary');
+        toggle.textContent = '查看完整诊断报告';
+        const article = document.createElement('article');
+        article.className = 'message-content';
+        article.innerHTML = this.renderMarkdown(report);
+        details.append(toggle, article);
+        row.querySelector('.message-content-wrapper').appendChild(details);
+    }
 
-            const detailsContent = document.createElement('div');
-            detailsContent.className = 'details-content';
-            
-            details.forEach((detail, index) => {
-                const detailItem = document.createElement('div');
-                detailItem.className = 'detail-item';
-                detailItem.innerHTML = `<strong>步骤 ${index + 1}:</strong> ${this.escapeHtml(detail)}`;
-                detailsContent.appendChild(detailItem);
-            });
-
-            // 点击切换折叠状态
-            detailsToggle.addEventListener('click', () => {
-                detailsContent.classList.toggle('expanded');
-                detailsToggle.classList.toggle('expanded');
-            });
-
-            detailsContainer.appendChild(detailsToggle);
-            detailsContainer.appendChild(detailsContent);
-        }
-
-        // 更新主要响应内容（使用Markdown渲染）
-        console.log('开始渲染 Markdown');
-        const renderedHtml = this.renderMarkdown(response);
-        console.log('Markdown 渲染完成，HTML 长度:', renderedHtml ? renderedHtml.length : 0);
-        messageContent.innerHTML = renderedHtml;
-        console.log('innerHTML 已设置');
-        // 高亮代码块
-        this.highlightCodeBlocks(messageContent);
-        console.log('代码块高亮完成');
-        
-        // 保存到历史记录
+    updateAIOpsMessage(messageElement, response, details, diagnosisId = null, diagnosisReport = null) {
+        if (!this.isIdentityCurrent()) return;
+        const row = messageElement || this.addLoadingMessage('');
+        const wrapper = row?.querySelector('.message-content-wrapper');
+        const content = wrapper?.querySelector('.message-content');
+        if (!content) return;
+        row.classList.add('aiops-message');
+        content.classList.remove('loading-message-content');
+        content.innerHTML = this.renderMarkdown(response);
+        this.highlightCodeBlocks(content);
+        this.linkToJob(row, diagnosisId);
+        this.updateDiagnosisEvents(row, details);
+        // Keep the stable link and execution log above a potentially long report.
+        wrapper.appendChild(content);
+        this.appendDiagnosisReport(row, diagnosisReport);
         if (!diagnosisId || !this.currentChatHistory.some(item => item.diagnosisId === diagnosisId)) {
             this.currentChatHistory.push({
-                type: 'assistant', content: response, diagnosisId,
+                type: 'assistant', content: response, diagnosisId, diagnosisReport,
                 timestamp: new Date().toISOString()
             });
         }
         this.updateCurrentChatHistory();
-        
-        this.scrollToBottom();
-        return messageElement;
+        if (this.chatMessages) this.chatMessages.scrollTop = 0;
+        return row;
     }
 
-    // 添加智能运维消息（带折叠详情）- 保留用于兼容性
     addAIOpsMessage(response, details) {
-        if (!this.isIdentityCurrent()) return null;
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'message assistant aiops-message';
-
-        // 添加头像图标
-        const messageAvatar = document.createElement('div');
-        messageAvatar.className = 'message-avatar';
-        messageAvatar.innerHTML = `
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="white"/>
-            </svg>
-        `;
-        messageDiv.appendChild(messageAvatar);
-
-        // 创建消息内容包装器
-        const messageContentWrapper = document.createElement('div');
-        messageContentWrapper.className = 'message-content-wrapper';
-
-        // 详情部分（可折叠）- 先显示
-        if (details && details.length > 0) {
-            const detailsContainer = document.createElement('div');
-            detailsContainer.className = 'aiops-details';
-
-            const detailsToggle = document.createElement('div');
-            detailsToggle.className = 'details-toggle';
-            detailsToggle.innerHTML = `
-                <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>查看详细步骤 (${details.length}条)</span>
-            `;
-
-            const detailsContent = document.createElement('div');
-            detailsContent.className = 'details-content';
-            
-            details.forEach((detail, index) => {
-                const detailItem = document.createElement('div');
-                detailItem.className = 'detail-item';
-                detailItem.innerHTML = `<strong>步骤 ${index + 1}:</strong> ${this.escapeHtml(detail)}`;
-                detailsContent.appendChild(detailItem);
-            });
-
-            // 点击切换折叠状态
-            detailsToggle.addEventListener('click', () => {
-                detailsContent.classList.toggle('expanded');
-                detailsToggle.classList.toggle('expanded');
-            });
-
-            detailsContainer.appendChild(detailsToggle);
-            detailsContainer.appendChild(detailsContent);
-            messageContentWrapper.appendChild(detailsContainer);
-        }
-
-        // 主要响应内容 - 后显示（使用Markdown渲染）
-        const messageContent = document.createElement('div');
-        messageContent.className = 'message-content';
-        messageContent.innerHTML = this.renderMarkdown(response);
-        // 高亮代码块
-        this.highlightCodeBlocks(messageContent);
-        messageContentWrapper.appendChild(messageContent);
-        messageDiv.appendChild(messageContentWrapper);
-        
-        if (this.chatMessages) {
-            this.chatMessages.appendChild(messageDiv);
-            this.scrollToBottom();
-        }
-
-        return messageDiv;
+        return this.updateAIOpsMessage(null, response, details);
     }
 
     // HTML转义
@@ -1761,16 +1759,17 @@ class AIOnCallApp {
     // 触发智能运维（点击智能运维按钮时直接调用）
     async triggerAIOps() {
         if (!this.isIdentityCurrent()) return;
+        this.workspace?.navigate('assistant');
         if (this.isStreaming) {
             this.showNotification('请等待当前操作完成', 'warning');
             return;
         }
 
         // 新建对话
-        this.newChat();
+        this.newChat(true);
         
         // 添加"分析中..."的消息（带旋转动画）
-        const loadingMessage = this.addLoadingMessage('分析中...');
+        const loadingMessage = this.addLoadingMessage('正在提交诊断任务');
         this.currentAIOpsMessage = loadingMessage; // 保存消息引用用于后续更新
         
         // 设置发送状态
@@ -1780,14 +1779,7 @@ class AIOnCallApp {
         try {
             await this.sendAIOpsRequest(loadingMessage);
         } catch (error) {
-            console.error('智能运维分析失败:', error);
-            // 更新消息为错误信息
-            if (loadingMessage) {
-                const messageContent = loadingMessage.querySelector('.message-content');
-                if (messageContent) {
-                    messageContent.textContent = '抱歉，智能运维分析时出现错误：' + error.message;
-                }
-            }
+            this.showDiagnosisError(loadingMessage, error);
         } finally {
             this.isStreaming = false;
             this.currentAIOpsMessage = null;
@@ -1816,33 +1808,6 @@ class AIOnCallApp {
     }
 }
 
-// 添加CSS动画
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes slideIn {
-        from {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-    
-    @keyframes slideOut {
-        from {
-            transform: translateX(0);
-            opacity: 1;
-        }
-        to {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-    }
-`;
-document.head.appendChild(style);
-
 // 初始化应用
 document.addEventListener('DOMContentLoaded', async () => {
     try {
@@ -1854,6 +1819,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         const currentUser = await response.json();
+        currentUser.restricted = response.headers?.get?.('X-OnCall-Scope') === 'team';
         try {
             if (initialIdentity !== localStorage.getItem('aiOnCallAuthState')) {
                 window.location.replace('/login');

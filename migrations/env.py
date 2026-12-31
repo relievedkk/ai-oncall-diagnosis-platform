@@ -13,7 +13,8 @@ from app.config import config as app_config
 from app.db.models import Base
 
 alembic_config = context.config
-alembic_config.set_main_option("sqlalchemy.url", app_config.database_url)
+# ConfigParser treats percent-escaped credentials as interpolation syntax.
+alembic_config.set_main_option("sqlalchemy.url", app_config.database_url.replace("%", "%%"))
 if alembic_config.config_file_name is not None:
     fileConfig(alembic_config.config_file_name)
 

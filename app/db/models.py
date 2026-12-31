@@ -136,6 +136,15 @@ class WebSession(Base):
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
+class PendingAlertResolution(Base):
+    """Short-lived recovery recorded before a matching firing has been persisted."""
+
+    __tablename__ = "pending_alert_resolutions"
+    cycle_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    resolved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class DiagnosisJob(Base):
     __tablename__ = "diagnosis_jobs"
 
@@ -143,6 +152,9 @@ class DiagnosisJob(Base):
     event_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
     fingerprint: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     trigger: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    ingest_source: Mapped[str | None] = mapped_column(String(64))
+    ingest_environment: Mapped[str | None] = mapped_column(String(16))
+    ingest_revision: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     alert_status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     service: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
@@ -166,8 +178,14 @@ class DiagnosisJob(Base):
     execution_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
     worker_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    notification_count: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="1")
+    last_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    execution_history: Mapped[list | None] = mapped_column(JSON)
     model_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     model_input_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    metered_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    input_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lease_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
@@ -189,7 +207,111 @@ class DiagnosisJob(Base):
         back_populates="job", cascade="all, delete-orphan", passive_deletes=True
     )
 
-    __table_args__ = (Index("ix_diagnosis_jobs_created_at", "created_at"),)
+    __table_args__ = (
+        Index("ix_diagnosis_jobs_created_at", "created_at"),
+        Index("ix_diagnosis_ingest_time", "ingest_source", "created_at"),
+    )
+
+
+class AlertSilence(Base):
+    """Append-only decisions scoped to an exact service and alert rule."""
+    __tablename__ = "alert_silences"
+    origin: Mapped[str] = mapped_column(String(64), server_default="")
+
+    service: Mapped[str] = mapped_column(String(255), primary_key=True)
+    alert_name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(128))
+    actor_name: Mapped[str] = mapped_column(String(255))
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IncidentReview(Base):
+    """Immutable review revisions, including the bounded evidence available at publication."""
+
+    __tablename__ = "incident_reviews"
+    diagnosis_id: Mapped[str] = mapped_column(
+        ForeignKey("diagnosis_jobs.diagnosis_id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False)
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    actor_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actor_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    __table_args__ = (
+        Index("ix_review_publication", "diagnosis_id", "attempt", "published", "version"),
+    )
+
+
+class FieldDecision(Base):
+    """Immutable second-person decision over one published review."""
+
+    __tablename__ = "field_decisions"
+    diagnosis_id: Mapped[str] = mapped_column(
+        ForeignKey("diagnosis_jobs.diagnosis_id", ondelete="CASCADE"), primary_key=True
+    )
+    review_version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(32))
+    incident_key: Mapped[str | None] = mapped_column(String(80))
+    actor_id: Mapped[int] = mapped_column(BigInteger)
+    actor_name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FieldBatch(Base):
+    """Frozen roster and independently distributable, structured benchmark files."""
+
+    __tablename__ = "field_batches"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    source: Mapped[str] = mapped_column(String(64))
+    environment: Mapped[str] = mapped_column(String(16))
+    service: Mapped[str] = mapped_column(String(255))
+    actor_id: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    roster: Mapped[dict] = mapped_column(JSON)
+    files: Mapped[dict] = mapped_column(JSON)
+    summary: Mapped[dict] = mapped_column(JSON)
+
+
+class FieldRun(Base):
+    __tablename__ = "field_runs"
+    batch_id: Mapped[str] = mapped_column(ForeignKey("field_batches.id"), primary_key=True)
+    release: Mapped[str] = mapped_column(String(64), primary_key=True)
+    actor_id: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    digest: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class DiagnosisHandoffEvent(Base):
+    """One immutable operator action with the resulting assignment and review state."""
+
+    __tablename__ = "diagnosis_handoff_events"
+
+    diagnosis_id: Mapped[str] = mapped_column(
+        ForeignKey("diagnosis_jobs.diagnosis_id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actor_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    assignee_id: Mapped[int | None] = mapped_column(BigInteger)
+    assignee_name: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class DiagnosisStep(Base):
@@ -221,6 +343,7 @@ class DiagnosisStep(Base):
 class DiagnosisEvidence(Base):
     __tablename__ = "diagnosis_evidence"
 
+    attempt: Mapped[int | None] = mapped_column(Integer)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     diagnosis_id: Mapped[str] = mapped_column(
         ForeignKey("diagnosis_jobs.diagnosis_id", ondelete="CASCADE"), nullable=False, index=True

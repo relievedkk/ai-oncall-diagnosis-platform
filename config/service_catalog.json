@@ -4,6 +4,14 @@
       "display_name": "AI 智能运维与 OnCall 诊断平台",
       "aliases": ["AI OnCall Diagnosis Platform", "oncall-agent", "host.docker.internal:9900"],
       "prometheus_job": "ai-oncall-agent",
+      "depends_on": [],
+      "components": ["PostgreSQL", "RabbitMQ", "Milvus", "Prometheus"],
+      "alert_rules": ["AIOnCallAgentDown", "HighHTTPErrorRate", "HighP95Latency", "HighProcessCPU", "HighProcessMemory"],
+      "runbook": [
+        "先比对 /live 与监控抓取状态，排除凭据失效或网络中断。确认异常开始时间和受影响实例。",
+        "核对数据库连接、Outbox 积压和两个诊断队列的消费者，记录最老任务等待时间。",
+        "如果仅知识检索异常，分别检查 Milvus 连通性和向量索引发布状态。恢复后复查告警与请求错误率，再补充交接记录。"
+      ],
       "metrics": {
         "cpu": "oncall_process_cpu_percent{job=\"ai-oncall-agent\"}",
         "memory": "oncall_process_resident_memory_bytes{job=\"ai-oncall-agent\"}",

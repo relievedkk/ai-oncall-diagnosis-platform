@@ -1,6 +1,8 @@
 import io
 import json
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -174,6 +176,38 @@ def test_start_rejects_workers_that_are_not_running_same_image(tmp_path, monkeyp
     driver.runner = mismatch
     with pytest.raises(ReleaseError, match='Worker'):
         driver.start_version({'worker_image': 'sha256:abc'})
+
+
+def test_smoke_rejects_another_environment_sharing_the_base_python(tmp_path, monkeypatch):
+    requests = []
+
+    def opener(request, **kwargs):
+        requests.append(request)
+        raise OSError("must not be reached")
+
+    driver, _, runtime = setup(tmp_path, monkeypatch, opener=opener)
+    shared = tmp_path / 'system-python'
+    shared.touch()
+    expected = tmp_path / 'new-venv' / 'python'
+    prior = tmp_path / 'old-venv' / 'python'
+    if os.name == "posix":
+        for path in (expected, prior):
+            path.parent.mkdir()
+            path.symlink_to(shared)
+    else:
+        # The Windows CI runner may not have permission to create real symlinks.
+        original = Path.resolve
+
+        def resolve(path, *args, **kwargs):
+            return shared if path in (expected, prior) else original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+    assert expected.resolve() == prior.resolve()
+    for service in runtime.services.values():
+        service['executable'] = str(expected)
+    runtime.services['monitor']['executable'] = str(prior)
+    assert not driver.smoke({'path': str(driver.root), 'python': str(expected)})
+    assert requests == []
 
 
 def test_smoke_rejects_old_native_service_even_when_all_http_reads_are_200(tmp_path, monkeypatch):

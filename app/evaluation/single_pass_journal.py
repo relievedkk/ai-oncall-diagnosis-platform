@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.single_pass import canonical
-from app.evaluation.single_pass_storage import PersistenceError, publish_once
+from app.evaluation.single_pass_storage import PersistenceError, _platform_path, publish_once
 
 
 class AttemptJournal:
@@ -145,8 +145,8 @@ class AttemptJournal:
     def _receipt_path(self, experiment_id, case_id, token, fingerprint):
         key = hashlib.sha256(
             canonical([experiment_id, case_id, token, fingerprint]).encode()
-        ).hexdigest()
-        return self.path.parent / (self.path.name + ".results") / (key + ".json")
+        ).hexdigest()[:32]
+        return _platform_path(self.path.parent / (self.path.name + ".results") / (key + ".json"))
 
     def _commit_result(self, experiment_id, case_id, token, fingerprint, result):
         state = "complete" if result["status"] != "error" else "failed_unknown"

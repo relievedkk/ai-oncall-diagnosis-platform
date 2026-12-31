@@ -1,0 +1,147 @@
+{
+  "schema": "oncall.blind.followup.v1",
+  "dataset_id": "bf0dc10871b0c70e59c4c49d3a3e5e0984a8e9375636a3b1e6d17fc66de36a75",
+  "run_sha256": "275078424234d826323c51f6203fed24c6f82f7a8ddd9cc755206b1ccae2af37",
+  "previous_run_sha256": "a6b11e0f77dc4f66186a88c8d83ca156791e3849fd1f5ba7966167dd77838906",
+  "final_prediction_digest": "d50388d5a34f36930e6ef4812a21f43ea6e36ae5d0edbd0f541afc70fb4a32c9",
+  "isolation": {
+    "passed": true,
+    "development_n": 54,
+    "heldout_n": 36,
+    "development_groups": 54,
+    "heldout_groups": 36,
+    "source_case_overlap": 0,
+    "group_overlap": 0,
+    "window_overlap": 0,
+    "heldout_window_overlap": 0,
+    "content_overlap": null,
+    "content_overlap_checked": false,
+    "content_binding_passed": true,
+    "strata_passed": true,
+    "strata_count": 18
+  },
+  "n": 36,
+  "model": "qwen-max",
+  "production_eligible": false,
+  "before": {
+    "states": {
+      "candidate": 26,
+      "supported": 4,
+      "insufficient_evidence": 6
+    },
+    "failure_detail_codes": {},
+    "tokens": 124031,
+    "proposal": {
+      "service": {
+        "n": 24,
+        "d": 36,
+        "rate": 0.6666666666666666
+      },
+      "mechanism": {
+        "n": 15,
+        "d": 36,
+        "rate": 0.4166666666666667
+      },
+      "joint": {
+        "n": 10,
+        "d": 36,
+        "rate": 0.2777777777777778
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "after": {
+    "states": {
+      "candidate": 28,
+      "supported": 4,
+      "insufficient_evidence": 4
+    },
+    "failure_detail_codes": {},
+    "tokens": 143588,
+    "proposal": {
+      "service": {
+        "n": 34,
+        "d": 36,
+        "rate": 0.9444444444444444
+      },
+      "mechanism": {
+        "n": 31,
+        "d": 36,
+        "rate": 0.8611111111111112
+      },
+      "joint": {
+        "n": 31,
+        "d": 36,
+        "rate": 0.8611111111111112
+      }
+    },
+    "confirmed": {
+      "n": 4,
+      "d": 36,
+      "rate": 0.1111111111111111
+    },
+    "wrong_confirmed": {
+      "n": 0,
+      "d": 4,
+      "rate": 0.0
+    }
+  },
+  "paired": {
+    "service": {
+      "gained": 10,
+      "lost": 0,
+      "delta_pp": 27.77777777777778
+    },
+    "mechanism": {
+      "gained": 17,
+      "lost": 1,
+      "delta_pp": 44.44444444444444
+    },
+    "joint": {
+      "gained": 21,
+      "lost": 0,
+      "delta_pp": 58.333333333333336
+    }
+  },
+  "context_sources": {
+    "none": 36
+  },
+  "execution": {
+    "before": {
+      "n": 36,
+      "d": 36,
+      "rate": 1.0
+    },
+    "after": {
+      "n": 36,
+      "d": 36,
+      "rate": 1.0
+    }
+  },
+  "strategy": {
+    "name": "真实模型服务仲裁 + 证据加权服务内机理二次选择",
+    "service_policy": "以全局最高证据为主，只有在真实模型分歧且独立支持条件成立时切换服务",
+    "mechanism_policy": "服务锁定后，trace-backed loss 优先于单一尾延迟观测，多指标持续延迟优先于孤立 socket 计数",
+    "source_runs": [
+      "diagnosis-blind-scorefirst-20261230",
+      "diagnosis-blind-service-only-20261230",
+      "diagnosis-blind-enriched-mechanism-20261230",
+      "diagnosis-blind-guarded-evidence-tiebreak-v2-20261230"
+    ],
+    "model": "qwen-max",
+    "real_model_calls": 143,
+    "label_access": "post_freeze_scorer_only",
+    "production_eligible": false,
+    "acceptance_status": "服务定位、故障机理、联合命中与执行成功均达到当前验收线，内容交集未测量，仍保留人工确认边界"
+  },
+  "run_directory": ".runtime/diagnosis-blind-guarded-evidence-tiebreak-v2-20261230"
+}

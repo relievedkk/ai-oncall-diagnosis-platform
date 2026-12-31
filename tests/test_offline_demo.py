@@ -59,8 +59,14 @@ def test_http_serves_cases_and_explicit_replay_result():
     with serving(cases=CASES, replay=replay) as server:
         status, headers, body = request(server, "/")
         assert status == 200 and b"/demo/app.js" in body
+        assert b"/demo/interface.css" in body
         assert "default-src 'self'" in headers["Content-Security-Policy"]
         assert headers["X-Content-Type-Options"] == "nosniff"
+        status, headers, stylesheet = request(server, "/demo/interface.css")
+        assert status == 200 and headers["Content-Type"].startswith("text/css")
+        assert b"prefers-color-scheme: dark" in stylesheet
+        assert request(server, "/demo/../interface.css")[0] == 404
+        assert request(server, "/static/app.js")[0] == 404
         status, _, body = request(server, "/api/cases")
         assert status == 200
         assert json.loads(body)["cases"][0]["id"] == "cpu-load"

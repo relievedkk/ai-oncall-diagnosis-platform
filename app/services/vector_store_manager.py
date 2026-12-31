@@ -27,6 +27,14 @@ class IndexCommitUncertain(RuntimeError):
     """Vectors are durable but the coordinator commit needs reconciliation."""
 
 
+class IndexedChunks(list[str]):
+    """Staged vector IDs plus the version written to the coordination transaction."""
+
+    def __init__(self, ids: list[str], version: str):
+        super().__init__(ids)
+        self.version = version
+
+
 class VectorStoreManager:
     """向量存储管理器"""
 
@@ -253,7 +261,7 @@ class VectorStoreManager:
             after_commit.append(retire)
         else:
             retire()
-        return ids
+        return IndexedChunks(ids, version)
 
     def _current_search(self, store, embedding, k, coordinator, expr=None):
         limit = k

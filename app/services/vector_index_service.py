@@ -21,6 +21,47 @@ def upload_document_lock(document_id: str):
     return vector_operation_lock(f"upload:{document_id}")
 
 
+class UploadConflict(Exception):
+    """The document selected by a writer is no longer current."""
+
+    def __init__(self, current: str):
+        super().__init__("Document selection changed")
+        self.current = current
+
+
+def manifest_revision(data: bytes | None) -> str:
+    return hashlib.sha256(data).hexdigest() if data is not None else "new"
+
+
+def upload_object(root: Path, manifest: dict[str, Any]) -> Path:
+    """Only bind a validated name and identity to its exact content-addressed object."""
+    name, identity, digest = (
+        manifest["filename"], manifest["document_id"], manifest["content_hash"]
+    )
+    if (
+        not isinstance(name, str)
+        or len(name) > 255
+        or not name.isprintable()
+        or any(c in name for c in "/\\:")
+        or hashlib.sha256(name.casefold().encode("utf-8")).hexdigest() != identity
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        raise ValueError("Invalid upload identity")
+    extension = name.rsplit(".", 1)[-1].lower()
+    expected = f".objects/{digest[:32]}.{extension}"
+    path = root / expected
+    if (
+        extension not in {"txt", "md", "pdf", "docx"}
+        or manifest["storage_path"] != expected
+        or path.resolve(strict=True) != path
+        or not path.is_file()
+        or path.stat().st_nlink != 1
+    ):
+        raise ValueError("Invalid upload object")
+    return path
+
+
 def is_internal_upload_path(path: str | Path) -> bool:
     return any(part in {".objects", ".documents", ".tmp"} for part in Path(path).resolve().parts)
 
@@ -206,10 +247,11 @@ class VectorIndexService:
             for doc in documents:
                 doc.metadata.update(metadata or {})
                 doc.metadata["_source"] = identity
-            vector_store_manager.replace_documents(
+            inserted = vector_store_manager.replace_documents(
                 identity, documents, coordinator=coordinator, after_commit=after_commit
             )
             logger.info(f"文件索引完成: {file_path}, 共 {len(documents)} 个分片")
+            return getattr(inserted, "version", None)
 
         except IndexCommitUncertain:
             raise
@@ -230,7 +272,8 @@ class VectorIndexService:
             temporary.unlink(missing_ok=True)
 
     def index_uploaded_file(
-        self, file_path: str, original_filename: str, content_hash: str, upload_root: str
+        self, file_path: str, original_filename: str, content_hash: str, upload_root: str,
+        *, expected_revision: str | None = None,
     ) -> str:
         # The platform has one shared knowledge base. Within it, the normalized
         # original name is the stable document identity; content hashes version it.
@@ -238,10 +281,12 @@ class VectorIndexService:
         root, path = Path(upload_root).resolve(), Path(file_path).resolve()
         relative = path.relative_to(root).as_posix()
         manifest_dir = root / ".documents"
-        manifest_dir.resolve().relative_to(root)
+        if manifest_dir.resolve() != manifest_dir:
+            raise ValueError("Invalid catalog directory")
         manifest_dir.mkdir(exist_ok=True)
         manifest_path = manifest_dir / f"{identity}.json"
-        manifest_path.resolve().relative_to(root)
+        if manifest_path.resolve() != manifest_path:
+            raise ValueError("Invalid manifest path")
         manifest = {
             "attempt": uuid.uuid4().hex,
             "document_id": identity,
@@ -255,6 +300,8 @@ class VectorIndexService:
         try:
             with upload_document_lock(identity) as coordinator:
                 previous = manifest_path.read_bytes() if manifest_path.exists() else None
+                if expected_revision is not None and manifest_revision(previous) != expected_revision:
+                    raise UploadConflict(manifest_revision(previous))
                 # A durable selection permits reconciliation after a process crash.
                 self._write_manifest(manifest_path, selected)
                 written = True
@@ -291,14 +338,11 @@ class VectorIndexService:
         self, root: Path, manifest: dict[str, Any], *, coordinator=None, after_commit=None
     ) -> None:
         name, identity = manifest["filename"], manifest["document_id"]
-        if hashlib.sha256(name.casefold().encode("utf-8")).hexdigest() != identity:
-            raise ValueError("Invalid upload document identity")
-        path = (root / manifest["storage_path"]).resolve()
-        path.relative_to(root)
+        path = upload_object(root, manifest)
         with path.open("rb") as content:
             if hashlib.file_digest(content, "sha256").hexdigest() != manifest["content_hash"]:
                 raise ValueError("Stored document content does not match its version")
-        self.index_single_file(
+        version = self.index_single_file(
             str(path),
             source=f"upload:{identity}",
             metadata={
@@ -310,13 +354,30 @@ class VectorIndexService:
             coordinator=coordinator,
             after_commit=after_commit,
         )
+        # A receipt is only a candidate. The UI must also see the same pointer in
+        # PostgreSQL before reporting a confirmed index, even after a lost COMMIT.
+        if version is not None:
+            receipt = {
+                "hash": manifest["content_hash"],
+                "attempt": manifest.get("attempt"),
+                "version": version,
+            }
+            self._write_manifest(
+                root / ".documents" / f"{identity}.receipt",
+                json.dumps(receipt).encode(),
+            )
 
-    def _reindex_manifest(self, manifest_path: Path) -> None:
+    def _reindex_manifest(self, manifest_path: Path, *, expected_revision: str | None = None) -> None:
         after_commit = []
         prepared = False
         try:
             with upload_document_lock(manifest_path.stem) as coordinator:
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if manifest_path.resolve(strict=True) != manifest_path:
+                    raise ValueError("Invalid catalog path")
+                raw = manifest_path.read_bytes()
+                if expected_revision is not None and manifest_revision(raw) != expected_revision:
+                    raise UploadConflict(manifest_revision(raw))
+                manifest = json.loads(raw)
                 if manifest.get("document_id") != manifest_path.stem:
                     raise ValueError("Upload catalog identity mismatch")
                 self._index_upload_manifest(
@@ -332,6 +393,12 @@ class VectorIndexService:
             raise
         for retire in after_commit:
             retire()
+
+    def rebuild_upload(self, root: Path, document_id: str, revision: str) -> None:
+        if not re.fullmatch(r"[0-9a-f]{64}", document_id):
+            raise ValueError("Invalid document id")
+        path = root.resolve() / ".documents" / f"{document_id}.json"
+        self._reindex_manifest(path, expected_revision=revision)
 
 
 # 全局单例

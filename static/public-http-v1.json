@@ -1,0 +1,325 @@
+{
+  "day": {
+    "classes": {
+      "1xx": 0,
+      "2xx": 121694,
+      "3xx": 7088,
+      "4xx": 50157,
+      "5xx": 0
+    },
+    "closed_444": 47588,
+    "closed_499": 368,
+    "total": 178939
+  },
+  "digest": "c5ac815136e1ab8bb447c15d57c7fed51dd042b099c7a61ec0a12d868487c0b4",
+  "end_inclusive": "2025-12-08T00:00:02+01:00",
+  "hours": [
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 3718,
+        "3xx": 292,
+        "4xx": 2159,
+        "5xx": 0
+      },
+      "closed_444": 2000,
+      "closed_499": 3,
+      "total": 6169
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1627,
+        "3xx": 325,
+        "4xx": 2243,
+        "5xx": 0
+      },
+      "closed_444": 2056,
+      "closed_499": 0,
+      "total": 4195
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1005,
+        "3xx": 195,
+        "4xx": 1597,
+        "5xx": 0
+      },
+      "closed_444": 1551,
+      "closed_499": 2,
+      "total": 2797
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 922,
+        "3xx": 333,
+        "4xx": 1508,
+        "5xx": 0
+      },
+      "closed_444": 1445,
+      "closed_499": 0,
+      "total": 2763
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1071,
+        "3xx": 564,
+        "4xx": 1603,
+        "5xx": 0
+      },
+      "closed_444": 1545,
+      "closed_499": 1,
+      "total": 3238
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1521,
+        "3xx": 430,
+        "4xx": 2040,
+        "5xx": 0
+      },
+      "closed_444": 1846,
+      "closed_499": 1,
+      "total": 3991
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1398,
+        "3xx": 84,
+        "4xx": 1865,
+        "5xx": 0
+      },
+      "closed_444": 1799,
+      "closed_499": 2,
+      "total": 3347
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 1716,
+        "3xx": 521,
+        "4xx": 2056,
+        "5xx": 0
+      },
+      "closed_444": 1715,
+      "closed_499": 38,
+      "total": 4293
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 3038,
+        "3xx": 248,
+        "4xx": 651,
+        "5xx": 0
+      },
+      "closed_444": 591,
+      "closed_499": 6,
+      "total": 3937
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 3547,
+        "3xx": 466,
+        "4xx": 929,
+        "5xx": 0
+      },
+      "closed_444": 851,
+      "closed_499": 21,
+      "total": 4942
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 5319,
+        "3xx": 571,
+        "4xx": 527,
+        "5xx": 0
+      },
+      "closed_444": 454,
+      "closed_499": 22,
+      "total": 6417
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 5761,
+        "3xx": 517,
+        "4xx": 995,
+        "5xx": 0
+      },
+      "closed_444": 793,
+      "closed_499": 30,
+      "total": 7273
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 4651,
+        "3xx": 100,
+        "4xx": 714,
+        "5xx": 0
+      },
+      "closed_444": 660,
+      "closed_499": 15,
+      "total": 5465
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 5164,
+        "3xx": 90,
+        "4xx": 1196,
+        "5xx": 0
+      },
+      "closed_444": 1135,
+      "closed_499": 10,
+      "total": 6450
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 6678,
+        "3xx": 134,
+        "4xx": 3292,
+        "5xx": 0
+      },
+      "closed_444": 3199,
+      "closed_499": 43,
+      "total": 10104
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 5862,
+        "3xx": 125,
+        "4xx": 2639,
+        "5xx": 0
+      },
+      "closed_444": 2561,
+      "closed_499": 29,
+      "total": 8626
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 5523,
+        "3xx": 312,
+        "4xx": 3018,
+        "5xx": 0
+      },
+      "closed_444": 2831,
+      "closed_499": 18,
+      "total": 8853
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 10055,
+        "3xx": 193,
+        "4xx": 3297,
+        "5xx": 0
+      },
+      "closed_444": 3237,
+      "closed_499": 11,
+      "total": 13545
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 9110,
+        "3xx": 235,
+        "4xx": 3216,
+        "5xx": 0
+      },
+      "closed_444": 3126,
+      "closed_499": 28,
+      "total": 12561
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 8130,
+        "3xx": 274,
+        "4xx": 2418,
+        "5xx": 0
+      },
+      "closed_444": 2349,
+      "closed_499": 17,
+      "total": 10822
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 10871,
+        "3xx": 206,
+        "4xx": 2615,
+        "5xx": 0
+      },
+      "closed_444": 2509,
+      "closed_499": 38,
+      "total": 13692
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 10518,
+        "3xx": 412,
+        "4xx": 3081,
+        "5xx": 0
+      },
+      "closed_444": 2969,
+      "closed_499": 21,
+      "total": 14011
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 8276,
+        "3xx": 292,
+        "4xx": 3213,
+        "5xx": 0
+      },
+      "closed_444": 3157,
+      "closed_499": 8,
+      "total": 11781
+    },
+    {
+      "classes": {
+        "1xx": 0,
+        "2xx": 6213,
+        "3xx": 169,
+        "4xx": 3285,
+        "5xx": 0
+      },
+      "closed_444": 3209,
+      "closed_499": 4,
+      "total": 9667
+    }
+  ],
+  "minimum_minute": 8,
+  "minute_count": 1440,
+  "minutes_sha256": "48938d891b6e93cb71b37651030be4daa405d90fef9d41939f319849a66f56c5",
+  "passed": true,
+  "peak_minute": 589,
+  "production_eligible": false,
+  "schema": "public-http-v1",
+  "scope": "public",
+  "source": {
+    "author": "Grzegorz Chodak",
+    "changes": "Only aggregate counts by HTTP status and time. No individual requests retained.",
+    "copyright": "Copyright 2026 Grzegorz Chodak",
+    "doi": "10.5281/zenodo.18895701",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "sha256": "d60f8cf9a907a7d70df201e8d931b5df6d3d384e21ed058551cc154089b84f59",
+    "title": "Online Shop Server Logs for Bot Traffic and Web Usage Analysis (Dec 2025) Anonymized"
+  },
+  "start": "2025-12-07T00:00:03+01:00"
+}

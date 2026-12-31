@@ -6,7 +6,13 @@
 
 ## 启动方式
 
+升级诊断 Worker 与 Publisher 时，请先核对[诊断恢复与部署顺序](diagnosis-recovery.md#部署顺序)，避免旧进程消费新格式的重试和死信消息。
+
 需要 Python 3.11–3.13、Docker、uv 和 DashScope API Key。官方腾讯云 CLS 接入另需 Node.js/npm 和云凭证；默认本地 CLS 仅提供示例日志。
+
+知识库仍使用 PyMilvus 的 Collection 接口，驱动已声明将在 3.1 移除这类接口。锁文件使用 3.0.2，依赖上限设为 `<3.1`。升级前应先改用 MilvusClient，再在隔离集合验证建表、索引、加载、检索和清理。不要直接在业务向量库试升。
+
+pytest 缓存位于 `.runtime/pytest-cache`。开发验证可先执行 `python -m app.evaluation.public_http`，无需模型密钥、研究日志或业务数据。发布前可按[五组件隔离联调步骤](public-signals.md#在本机复验登录和队列状态)检查实际 HTTP 登录、告警报告和 Worker 上下线。
 
 ### Windows 托管运行
 
@@ -30,6 +36,9 @@
 ```
 
 开发脚本同步依赖、生成缺失的本地认证凭据、启动数据服务和监控栈、迁移数据库、启动 Worker/MCP/API，并上传示例知识文档。开发停止脚本保留 Docker 数据卷。批处理的 `--managed` 参数可转入托管模式；托管模式须先按 README 完成环境准备。
+
+本机浏览器联调建议显式设置 `ONCALL_LOCAL_LOOPBACK_ONLY=true`、
+`MCP_CLS_MODE=mock` 和 `ALLOW_MOCK_CLS=true`。这样 API 只监听回环地址，浏览器可继续使用普通 HTTP 会话，Worker 仍可通过 `host.docker.internal` 访问 MCP。生产环境不要沿用 mock CLS，也不要关闭环境文件 ACL 严格校验。受管控的 Windows 沙箱若拒绝 `SetAccessControl`，仅可在本地联调配置中设置 `ONCALL_ENV_ACL_STRICT=false`，脚本会记录告警后继续启动。
 
 ### Linux/macOS 开发运行
 
@@ -88,6 +97,23 @@ node --test tests/*.test.cjs
 ```
 
 未配置外部依赖时，相关测试会跳过。报告测试结果时应同时给出跳过数量与启用的集成环境。
+
+### 存储镜像与恢复验证
+
+本次联调中，旧地址 `minio/minio:RELEASE.2023-03-20T20-16-18Z` 无法拉取。新建环境的 `.env.example` 使用 [Milvus 发布的 Compose 示例](https://github.com/milvus-io/milvus/blob/2.6/deployments/docker/standalone/docker-compose.yml)中的 `milvusdb/minio` 发行版本，并固定镜像摘要。该设置只选择对象存储镜像，项目仍使用 Milvus 2.5.10。MinIO 社区版本的分发方式已变化，生产部署需自行核实维护、授权和补丁方案。[MinIO 上游仓库](https://github.com/minio/minio)
+
+1. **确认新装且目标数据卷为空** 时，按模板复制 `ONCALL_MINIO_IMAGE` 一项。旧配置文件中的凭据和其他参数保持原值。也可以只在本次 PowerShell 会话设置镜像。
+
+   ```powershell
+   $imageEntry = Get-Content -LiteralPath .env.example | Where-Object { $_ -match '^ONCALL_MINIO_IMAGE=' }
+   $env:ONCALL_MINIO_IMAGE = ($imageEntry -split '=', 2)[1]
+   docker image pull $env:ONCALL_MINIO_IMAGE
+   ```
+
+2. **已有数据卷** 时，先保留原镜像和离线备份。在隔离恢复副本上验证对象数据和向量检索，再单独安排迁移。没有设置镜像变量时，普通 Compose 沿用旧地址。切勿为了拉取新镜像清空已有卷。
+3. 合成冷备演练无需访问原业务栈。它单独选择模板中的 MinIO 缺省版本，也接受显式镜像配置。其余依赖为 `postgres:16.4-alpine`、`ai-oncall-rabbitmq:4.1-hardened`、`quay.io/coreos/etcd:v3.5.18` 及 `milvusdb/milvus:v2.5.10`。运行前先准备好本地镜像。已生成的归档恢复时沿用清单记录的原镜像 ID。
+
+启用日志落盘且直接使用 Compose 时，按[Worker 挂载验证步骤](../mcp_servers/README.md)在同一终端设置 `CLS_LOG_SPOOL_DOCKER_PATH`。Windows 快速启动、托管启动和版本切换会自动执行探针。RabbitMQ 空卷启动时需先由服务进程初始化身份文件，健康检查使用服务账号运行，不要以 root 提前运行诊断命令。
 
 ### PostgreSQL 集成测试
 

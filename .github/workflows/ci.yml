@@ -42,6 +42,8 @@ jobs:
       - run: uv run alembic upgrade head
       - run: uv run pytest -q
       - run: node --test tests/*.test.cjs
+      - run: npm run build:manifest
+      - run: git diff --exit-code -- static/asset-manifest.json
       - run: uv run alembic check
       - run: docker compose -f vector-database.yml config --quiet
         env:
@@ -50,3 +52,11 @@ jobs:
           MINIO_ACCESS_KEY: "ci-minio-02468ace"
           MINIO_SECRET_KEY: "ci-minio-secret-13579bdf02468ace"
       - run: docker compose -f monitoring.yml config --quiet
+      - name: Test operational alerts with the pinned Prometheus image
+        working-directory: monitoring
+        run: |
+          image="$(awk '$1 == "FROM" {print $2; exit}' Dockerfile)"
+          [[ "$image" =~ ^prom/prometheus@sha256:[0-9a-f]{64}$ ]]
+          docker run --rm --network none --entrypoint /bin/promtool \
+            --volume "$PWD:/rules:ro" --workdir /rules "$image" \
+            test rules operations-rules.test.yml

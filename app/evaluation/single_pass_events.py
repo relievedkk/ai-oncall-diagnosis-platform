@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import sys
 from numbers import Real
 
 from app.core.data_safety import redact_sensitive
@@ -42,7 +43,53 @@ def _template(text):
     return text[:240]
 
 
-def log_facts(view, window, *, timestamp_unit="seconds"):
+def _classify(text):
+    specific, event = False, None
+    literal_match = _ERRNO.search(text)
+    literal_errno = literal_match.group(1) if literal_match else None
+    if text.lstrip().startswith("{"):
+        try:
+            record = json.loads(text)
+            if isinstance(record, dict):
+                for key in ("errno", "event_type", "event", "code"):
+                    code = record.get(key)
+                    if isinstance(code, str) and code in _CODES:
+                        event, specific = _CODES[code], True
+                        break
+        except (ValueError, RecursionError):
+            pass
+    event = (
+        event
+        or (_CODES[literal_errno] if literal_errno else None)
+        or next((name for name, pattern in _PATTERNS if pattern.search(text)), "template_shift")
+    )
+    template = _template(text)
+    return event, specific, literal_errno, template
+
+
+class WindowClassifications:
+    """A bounded per-audit cache of parsing only. Never cache selection or counts."""
+
+    def __init__(self, *, max_items=65536, max_bytes=24 * 1024 * 1024):
+        self._entries = {}
+        self._remaining = max_bytes
+        self._limit = max_items
+
+    def __call__(self, text):
+        result = self._entries.get(text)
+        if result is None:
+            result = _classify(text)
+            # Retain earlier entries when saturated: sequential scans over
+            # shifted windows would evict one another from an LRU.
+            if len(self._entries) < self._limit and self._remaining > 0:
+                size = sys.getsizeof(text) + sys.getsizeof(result) + sys.getsizeof(result[-1]) + 96
+                if size <= self._remaining:
+                    self._entries[text] = result
+                    self._remaining -= size
+        return result
+
+
+def log_facts(view, window, *, timestamp_unit="seconds", classifications=None):
     scales = {
         "seconds": 1,
         "milliseconds": 1000,
@@ -74,22 +121,44 @@ def log_facts(view, window, *, timestamp_unit="seconds"):
             return float("nan")
         return float(value) / scales[timestamp_unit]
 
-    frame = view.l.copy()
-    frame["timestamp"] = frame.timestamp.map(normalize).astype("float64")
-    valid = frame.timestamp.map(math.isfinite)
+    import numpy as np
+    import pandas as pd
+
+    # No implicit numeric conversion of booleans or string timestamps. Fast-path
+    # numeric columns, including nullable parquet types, without copying messages.
+    raw = view.l.timestamp
+    if pd.api.types.is_float_dtype(raw.dtype) or pd.api.types.is_integer_dtype(raw.dtype):
+        stamps = raw.to_numpy(dtype="float64", na_value=np.nan) / scales[timestamp_unit]
+    else:
+        stamps = raw.map(normalize).to_numpy(dtype="float64", na_value=np.nan)
+    valid = np.isfinite(stamps)
     counts["invalid_timestamp_rows"] = int((~valid).sum())
     if not valid.any():
         raise ValueError("log_timestamps_unusable")
-    inside = valid & frame.timestamp.between(window.start, window.end)
+    inside = valid & (stamps >= window.start) & (stamps <= window.end)
     counts["window_rows"] = counts["visible_rows"] = int(inside.sum())
     counts["outside_window_rows"] = int(valid.sum()) - counts["window_rows"]
     counts["timestamp_unit"] = timestamp_unit
     counts["status"] = "present" if counts["window_rows"] else "no_data"
-    frame = frame.loc[inside]
+    messages = view.l.loc[inside, "message"].to_numpy(dtype=object)
+    if classifications is None:
+        # A high-cardinality window rarely benefits from keeping raw text.
+        sample = messages[:512]
+        repeated = len({str(v) for v in sample}) < 0.9 * len(sample)
+        classify = (
+            WindowClassifications(max_items=8192, max_bytes=4 * 1024 * 1024)
+            if repeated
+            else _classify
+        )
+    else:
+        classify = classifications
     containers = {}
-    for timestamp, container, message in frame[
-        ["timestamp", "container_name", "message"]
-    ].itertuples(index=False, name=None):
+    for timestamp, container, message in zip(
+        stamps[inside].tolist(),
+        view.l.loc[inside, "container_name"].to_numpy(dtype=object),
+        messages,
+        strict=True,
+    ):
         container = str(container)
         if container not in containers:
             parts = set(container.split("_")) | {container}
@@ -107,30 +176,11 @@ def log_facts(view, window, *, timestamp_unit="seconds"):
             counts["oversized_rows"] += 1
             text = text[:4096]
         counts["processed_rows"] += 1
-        specific, event = False, None
-        literal_match = _ERRNO.search(text)
-        literal_errno = literal_match.group(1) if literal_match else None
-        if text.lstrip().startswith("{"):
-            try:
-                record = json.loads(text)
-                if isinstance(record, dict):
-                    for key in ("errno", "event_type", "event", "code"):
-                        code = record.get(key)
-                        if isinstance(code, str) and code in _CODES:
-                            event, specific = _CODES[code], True
-                            break
-            except (ValueError, RecursionError):
-                pass
-        event = (
-            event
-            or (_CODES[literal_errno] if literal_errno else None)
-            or next((name for name, pattern in _PATTERNS if pattern.search(text)), "template_shift")
-        )
-        template = _template(text)
+        event, specific, literal_errno, template = classify(text)
         key = (service, event, specific, literal_errno, template)
-        group = groups.setdefault(
-            key,
-            {
+        group = groups.get(key)
+        if group is None:
+            group = groups[key] = {
                 "before_count": 0,
                 "after_count": 0,
                 "before_buckets": set(),
@@ -138,8 +188,7 @@ def log_facts(view, window, *, timestamp_unit="seconds"):
                 "specific": False,
                 "first_after": None,
                 **({"literal_errno": literal_errno} if literal_errno else {}),
-            },
-        )
+            }
         period = "before" if timestamp < window.incident else "after"
         group[period + "_count"] += 1
         group[period + "_buckets"].add(int((timestamp - window.incident) // 5))

@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from app.config import config
 from app.db.models import User, WebSession
 from app.db.session import database_manager
+from app.services.organization import directory
 
 
 class AuthenticationError(RuntimeError):
@@ -64,8 +65,7 @@ class AuthService:
 
     async def _verify_password(self, password: str, password_hash: str) -> bool:
         if (
-            self._password_shutdown_task is not None
-            and not self._password_shutdown_task.done()
+            self._password_shutdown_task is not None and not self._password_shutdown_task.done()
         ) or not self._password_capacity.acquire(blocking=False):
             raise AuthenticationBusyError("Password service busy")
         try:
@@ -133,7 +133,7 @@ class AuthService:
             user = await session.scalar(
                 select(User).where(User.username == normalized).with_for_update()
             )
-            if user is None:
+            if user is None or self._oidc_prefix(normalized):
                 await self._verify_password(password, self._dummy_hash)
                 raise AuthenticationError("Invalid username or password")
 
@@ -149,37 +149,65 @@ class AuthService:
 
             user.failed_login_count = 0
             user.locked_until = None
-            user.last_login_at = now
-            await session.execute(delete(WebSession).where(WebSession.expires_at <= now))
+            return await self._issue_session(session, user, remember)
 
-            token = secrets.token_urlsafe(48)
-            csrf_token = secrets.token_urlsafe(32)
-            duration = (
-                timedelta(days=config.session_remember_days)
-                if remember
-                else timedelta(hours=config.session_ttl_hours)
-            )
-            expires_at = now + duration
-            session.add(
-                WebSession(
-                    token_hash=self.hash_secret(token),
-                    csrf_hash=self.hash_secret(csrf_token),
-                    user_id=user.id,
-                    expires_at=expires_at,
-                    last_seen_at=now,
-                )
-            )
-            await session.commit()
+    def _oidc_prefix(self, username: str) -> str:
+        if config.oidc_enabled and (subject := directory().subjects.get(username)):
+            # The whole cookie is hashed in the database. Binding the opaque session to
+            # the mapping also invalidates pre-SSO passwords' sessions after enrollment.
+            binding = self.hash_secret(f"{config.oidc_issuer}\0{subject}\0{config.oidc_client_id}")
+            return f"oidc.{binding}."
+        return ""
 
-            principal = SessionPrincipal(
-                user_id=user.id,
-                username=user.username,
-                display_name=user.display_name,
-                role=user.role,
-                expires_at=expires_at,
+    async def login_oidc(self, subject: str) -> CreatedSession:
+        """A verified subject may use only an existing active non-admin account."""
+        username = next((k for k, v in directory().subjects.items() if v == subject), None)
+        if not config.oidc_enabled or not username:
+            raise AuthenticationError("Account unavailable")
+        async with database_manager.session_factory() as session:
+            user = await session.scalar(
+                select(User).where(User.username == username).with_for_update()
+            )
+            if (
+                not user
+                or not user.is_active
+                or user.role not in {"operator", "viewer"}
+                or (user.locked_until and user.locked_until > datetime.now(UTC))
+            ):
+                raise AuthenticationError("Account unavailable")
+            return await self._issue_session(session, user, False)
+
+    async def _issue_session(self, session, user: User, remember: bool) -> CreatedSession:
+        now = datetime.now(UTC)
+        user.last_login_at = now
+        await session.execute(delete(WebSession).where(WebSession.expires_at <= now))
+        token = self._oidc_prefix(user.username) + secrets.token_urlsafe(48)
+        csrf_token = secrets.token_urlsafe(32)
+        duration = (
+            timedelta(days=config.session_remember_days)
+            if remember
+            else timedelta(hours=config.session_ttl_hours)
+        )
+        expires_at = now + duration
+        session.add(
+            WebSession(
+                token_hash=self.hash_secret(token),
                 csrf_hash=self.hash_secret(csrf_token),
+                user_id=user.id,
+                expires_at=expires_at,
+                last_seen_at=now,
             )
-            return CreatedSession(token=token, csrf_token=csrf_token, principal=principal)
+        )
+        principal = SessionPrincipal(
+            user_id=user.id,
+            username=user.username,
+            display_name=user.display_name,
+            role=user.role,
+            expires_at=expires_at,
+            csrf_hash=self.hash_secret(csrf_token),
+        )
+        await session.commit()
+        return CreatedSession(token=token, csrf_token=csrf_token, principal=principal)
 
     async def get_principal(self, token: str) -> SessionPrincipal | None:
         if not token:
@@ -200,6 +228,12 @@ class AuthService:
             if row is None:
                 return None
             web_session, user = row
+            prefix = self._oidc_prefix(user.username)
+            if prefix:
+                if user.role not in {"operator", "viewer"} or not token.startswith(prefix):
+                    return None
+            elif token.startswith("oidc."):
+                return None
             return SessionPrincipal(
                 user_id=user.id,
                 username=user.username,

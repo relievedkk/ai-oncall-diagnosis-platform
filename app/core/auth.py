@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import Request
@@ -12,13 +13,44 @@ from app.config import config
 from app.core.credentials import secrets_equal
 from app.harness.gateway import validate_remediation_adapter
 from app.services.auth_service import auth_service
+from app.services.business_sources import SOURCE_PATTERN
+from app.services.organization import allowed_services, validate_organization
 
 _PUBLIC_PATHS = {
     "/login",
     "/live",
     "/api/auth/login",
     "/api/auth/logout",
+    "/api/auth/sso",
+    "/api/auth/sso/start",
+    "/api/auth/sso/callback",
 }
+
+
+def _team_route(path: str, method: str) -> bool:
+    """Only audited, scoped endpoints are reachable by team accounts."""
+    path = path.rstrip("/") or "/"
+    if method == "POST":
+        return bool(re.fullmatch(r"/api/aiops/jobs/[^/]+/(handoff|review|silence|adjudication)", path))
+    return method in {"GET", "HEAD"} and (
+        path
+        in {
+            "/",
+            "/api/auth/me",
+            "/api/organization",
+            "/api/aiops/jobs",
+            "/api/aiops/workspace",
+            "/api/aiops/insights",
+            "/api/aiops/incidents",
+            "/api/aiops/field",
+            "/api/aiops/slo",
+            "/api/aiops/availability",
+            "/api/aiops/reviews",
+        }
+        or bool(re.fullmatch(r"/api/aiops/jobs/[^/]+(/(events|handoff|review|silence|trace|adjudication))?", path))
+        or bool(re.fullmatch(r"/api/observability/services(/[^/]+)?", path))
+    )
+
 
 _PLACEHOLDER_VALUES = {
     "replace-with-random-64-character-api-key",
@@ -32,6 +64,10 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
+        if request.method == "POST" and re.fullmatch(rf"/api/alerts/sources/{SOURCE_PATTERN}", path):
+            # This route verifies a source-specific credential before parsing the batch.
+            # API keys and browser cookies never grant permission to submit a webhook.
+            return await call_next(request)
         if path == "/api/alerts/webhook":
             if not _is_strong_secret(config.alertmanager_webhook_token):
                 return JSONResponse(
@@ -95,6 +131,11 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                         )
                 request.state.auth_kind = "session"
                 request.state.principal = principal
+                if allowed_services(request) is not None and not _team_route(path, request.method):
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "团队账号仅可访问授权服务与关联诊断"},
+                    )
                 return await call_next(request)
 
         if path == "/" or "text/html" in request.headers.get("Accept", ""):
@@ -127,6 +168,7 @@ def _is_strong_secret(value: str) -> bool:
 def validate_security_configuration() -> None:
     """Fail closed when the process would otherwise start in an unsafe state."""
     validate_remediation_adapter()
+    validate_organization()
     loopback_hosts = {"127.0.0.1", "localhost", "::1"}
     if not config.auth_enabled and config.host not in loopback_hosts:
         raise RuntimeError("AUTH_ENABLED=false is only allowed when HOST is a loopback address")
@@ -141,6 +183,10 @@ def validate_security_configuration() -> None:
         if weak_password and not config.allow_weak_admin_password:
             raise RuntimeError(
                 "WEB_LOGIN_ENABLED=true requires an ADMIN_PASSWORD of at least 12 characters"
+            )
+        if config.host not in loopback_hosts and not config.session_cookie_secure:
+            raise RuntimeError(
+                "WEB_LOGIN_ENABLED on a non-loopback host requires SESSION_COOKIE_SECURE=true"
             )
     if not _is_strong_secret(config.alertmanager_webhook_token):
         raise RuntimeError(

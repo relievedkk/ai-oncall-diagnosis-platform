@@ -87,7 +87,10 @@ def test_every_catalog_metric_can_be_queried_through_monitor_tool(monkeypatch):
     actual_catalog = ServiceCatalog("config/service_catalog.json")
     monkeypatch.setattr(service_observability, "service_catalog", actual_catalog)
     monkeypatch.setattr(monitor_server, "service_catalog", actual_catalog)
-    monkeypatch.setattr(monitor_server, "_query_range", lambda *args: [])
+    monkeypatch.setattr(
+        monitor_server, "_query_range",
+        lambda *args: {"status": "success", "data": {"resultType": "matrix", "result": []}},
+    )
     inventory = service_observability.list_monitored_services.invoke({})
     queried = set()
     for service in inventory["services"]:

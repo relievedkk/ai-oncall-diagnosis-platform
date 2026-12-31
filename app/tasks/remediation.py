@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from celery import Task
@@ -17,11 +18,46 @@ from app.harness.contracts import (
     parse_action_intent,
 )
 from app.harness.gateway import RemediationGateway, validate_remediation_adapter
+from app.harness.scale_control import LIVE_ADAPTER, LIVE_REASON, ScaleControlAdapter
 from app.remediation_celery_app import celery_app
 from app.services.remediation_service import RemediationService, remediation_service
 
 _worker_loop: asyncio.AbstractEventLoop | None = None
 _gateway = RemediationGateway()
+
+
+async def _control_adapter(action, service, claim_token, recovery):
+    principal = action["approved_by"]
+    deadline = action["approval_expires_at"]
+    if not action["created_at"] <= action["approved_at"] < deadline:
+        raise ValueError("invalid approval")
+    baseline = await service.validate_scale_grant(
+        action,
+        principal,
+        datetime.now(UTC),
+        recovery=recovery,
+    )
+
+    async def authorize(rollback: bool) -> None:
+        # After the gateway has persisted the preparation or rollback, check
+        # ownership and revocation once more immediately before the write.
+        current = await service.get_action(action["id"])
+        now = datetime.now(UTC)
+        if (
+            current["worker_name"] != claim_token
+            or current["status"] != ("rolling_back" if rollback else "executing")
+            or current["approved_by"] != principal
+            or now
+            >= current["updated_at"] + timedelta(seconds=config.remediation_worker_lease_seconds)
+            or now >= deadline + timedelta(seconds=config.remediation_worker_lease_seconds)
+            or await service.validate_scale_grant(current, principal, now, recovery=rollback)
+            != baseline
+        ):
+            raise ValueError("execution authority lost")
+
+    return ScaleControlAdapter(
+        action["id"], action["target_service"], baseline, deadline, authorize
+    )
 
 
 async def execute_remediation(
@@ -55,10 +91,18 @@ async def execute_remediation(
     action = await service.get_action(action_id)
     try:
         intent = parse_action_intent(action["intent_payload"])
+        live = action.get("policy_reason") == LIVE_REASON
+        if live != (config.remediation_adapter == LIVE_ADAPTER):
+            raise ValueError("adapter changed since proposal")
+        if live:
+            adapter = await _control_adapter(action, service, claim_token, claim == "reconcile")
+            gateway = RemediationGateway(adapter=adapter)
         if claim == "reconcile":
             prepared = PreparedAction.model_validate(action["prepared_payload"])
             if prepared.intent != intent:
                 raise ValueError("prepared action does not match the authorized intent")
+            if live:
+                adapter.validate_prepared(prepared)
             execution = (
                 ExecutionResult.model_validate(action["result_payload"])
                 if action.get("result_payload") is not None
@@ -67,7 +111,7 @@ async def execute_remediation(
             events = gateway.reconcile(prepared, execution=execution)
         else:
             events = gateway.run(intent)
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, IndexError):
         await service.apply_gateway_event(
             action_id,
             GatewayEvent(

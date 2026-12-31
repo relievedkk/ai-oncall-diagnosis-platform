@@ -1,0 +1,1201 @@
+{
+  "schema": "oncall.public.monitor.v1",
+  "scope": "public",
+  "production_eligible": false,
+  "checked_sources": 2,
+  "ok_sources": 2,
+  "active_incidents": 0,
+  "sources": [
+    {
+      "source": {
+        "id": "google-cloud-status",
+        "kind": "google_status",
+        "url": "https://status.cloud.google.com/incidents.json",
+        "license": "Google Cloud public status feed",
+        "enabled": true,
+        "interval_seconds": 900
+      },
+      "status": "ok",
+      "checked_at": "2026-12-31T07:28:24.578967Z",
+      "latency_ms": 2689,
+      "http_status": 200,
+      "observation_count": 8,
+      "active_count": 0,
+      "error": "",
+      "content_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa",
+      "etag": "",
+      "last_modified": "Thu, 31 Dec 2026 07:28:11 GMT",
+      "observations": [
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "6b202fa2e6656c44c459c0ab",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-10-20T06:00:00Z",
+          "ended_at": "2026-10-20T12:08:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "AlloyDB for PostgreSQL",
+            "Apigee",
+            "BigQuery Data Transfer Service",
+            "Cloud Data Fusion",
+            "Cloud Filestore",
+            "Cloud Firestore",
+            "Cloud Load Balancing",
+            "Cloud Memorystore",
+            "Cloud NAT",
+            "Cloud Run",
+            "Cloud Spanner",
+            "Cloud Workstations",
+            "Datastream",
+            "Google App Engine",
+            "Google BigQuery",
+            "Google Cloud Bigtable",
+            "Google Cloud Dataflow",
+            "Google Cloud Dataproc",
+            "Google Cloud NetApp Volumes",
+            "Google Cloud Pub/Sub",
+            "Google Cloud SQL",
+            "Google Cloud Storage",
+            "Google Compute Engine",
+            "Google Kubernetes Engine",
+            "Looker (Google Cloud core)",
+            "Google Cloud Composer",
+            "Managed Service for Apache Kafka",
+            "Memorystore for Memcached",
+            "Memorystore for Redis",
+            "Memorystore for Redis Cluster",
+            "Memorystore for Valkey",
+            "Network Connectivity Center",
+            "Persistent Disk",
+            "Private Service Connect",
+            "Speech-to-Text",
+            "Storage Transfer Service",
+            "VMWare engine",
+            "Virtual Private Cloud (VPC)"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "80a53fdc16d23468ab3f802f",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-10-08T11:00:00Z",
+          "ended_at": "2026-10-09T16:46:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "Google Cloud Storage"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "e4f0c1de5b645e098e63ce72",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-09-01T14:42:00Z",
+          "ended_at": "2026-09-01T18:52:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "AlloyDB for PostgreSQL",
+            "Apigee",
+            "Cloud Filestore",
+            "Cloud Firestore",
+            "Cloud Run",
+            "Cloud Spanner",
+            "Google App Engine",
+            "Google BigQuery",
+            "Google Cloud Bigtable",
+            "Google Cloud Dataflow",
+            "Google Cloud SQL",
+            "Google Compute Engine",
+            "Google Kubernetes Engine",
+            "Hybrid Connectivity",
+            "Looker (Google Cloud core)",
+            "Virtual Private Cloud (VPC)"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "0f1f3222f550059197f9b602",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-08-20T15:40:00Z",
+          "ended_at": "2026-08-20T19:20:00Z",
+          "status": "resolved",
+          "severity": "high",
+          "title": "",
+          "entities": [
+            "AlloyDB for PostgreSQL",
+            "Apigee Edge Public Cloud",
+            "Apigee X",
+            "Artifact Registry",
+            "BigQuery Data Transfer Service",
+            "Cloud Build",
+            "Cloud Data Fusion",
+            "Cloud Filestore",
+            "Cloud Key Management Service",
+            "Cloud Monitoring",
+            "Cloud Run",
+            "Contact Center AI Platform",
+            "Dataproc Metastore",
+            "Google App Engine",
+            "Google BigQuery",
+            "Google Cloud Bigtable",
+            "Google Cloud Dataflow",
+            "Google Cloud Dataproc",
+            "Google Cloud Pub/Sub",
+            "Google Cloud SQL",
+            "Google Cloud Storage",
+            "Google Compute Engine",
+            "Google Kubernetes Engine",
+            "Identity and Access Management",
+            "Google Cloud Composer",
+            "Managed Service for Apache Kafka",
+            "Persistent Disk"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "50a52585f768f299634b0ca5",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-07-15T23:57:00Z",
+          "ended_at": "2026-07-16T12:25:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "Bare Metal Solution",
+            "Google Cloud NetApp Volumes",
+            "VMWare engine"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "5af3f70e953f1a43da810794",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-07-14T17:00:00Z",
+          "ended_at": "2026-07-15T03:40:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "VMWare engine"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "9948fb9a2214b414c5efdd34",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-06-05T07:00:00Z",
+          "ended_at": "2026-06-26T19:00:00Z",
+          "status": "resolved",
+          "severity": "medium",
+          "title": "",
+          "entities": [
+            "Hybrid Connectivity",
+            "Media CDN",
+            "Virtual Private Cloud (VPC)"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "google-cloud-status",
+          "source_kind": "google_status",
+          "incident_id": "6821e41c617c1e3400af9c92",
+          "observed_at": "2026-12-31T07:28:24.578967Z",
+          "started_at": "2026-02-27T12:37:00Z",
+          "ended_at": "2026-02-27T14:35:00Z",
+          "status": "resolved",
+          "severity": "low",
+          "title": "",
+          "entities": [
+            "Agent Assist",
+            "Dialogflow CX",
+            "Vertex Gemini API",
+            "Google Cloud Support"
+          ],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://status.cloud.google.com/incidents.json",
+          "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+        }
+      ]
+    },
+    {
+      "source": {
+        "id": "github-status",
+        "kind": "statuspage",
+        "url": "https://www.githubstatus.com/api/v2/incidents.json",
+        "license": "GitHub public status feed",
+        "enabled": true,
+        "interval_seconds": 900
+      },
+      "status": "ok",
+      "checked_at": "2026-12-31T07:28:26.551138Z",
+      "latency_ms": 1967,
+      "http_status": 200,
+      "observation_count": 50,
+      "active_count": 0,
+      "error": "",
+      "content_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff",
+      "etag": "W/\"33be0e2dc1bf3df538e819673953f4d4\"",
+      "last_modified": "",
+      "observations": [
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "908222dcdad67f180dd41242",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-30T20:05:27.813000Z",
+          "ended_at": "2026-12-31T00:19:06.360000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Run start delays for Actions runners",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "618cb4d0defeedb92cf06b4b",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-30T12:13:09.578000Z",
+          "ended_at": "2026-12-30T16:21:37.413000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Delays in Actions runner group updates",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "e7ad926932805debb6ebea9f",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-22T16:30:56.522000Z",
+          "ended_at": "2026-12-22T16:43:37.480000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Missing Code Scanning/Quality runs on some PRs",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "1923917f9f5e559c0b5801ec",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-18T20:30:00Z",
+          "ended_at": "2026-12-18T20:39:28.843000Z",
+          "status": "resolved",
+          "severity": "none",
+          "title": "Incident with GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "29e5eaba2149ffff9c632573",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-17T16:00:00Z",
+          "ended_at": "2026-12-17T17:10:45.111000Z",
+          "status": "resolved",
+          "severity": "none",
+          "title": "Incident with GitHub Services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "ade557fc27f2e958f136e7ed",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-16T21:05:45.256000Z",
+          "ended_at": "2026-12-18T21:06:05.270000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Disruption with some GitHub services due to Docker outage",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "27515e34fd4afadf9a16230a",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-13T19:13:26.121000Z",
+          "ended_at": "2026-12-14T21:37:28.104000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Webhooks",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "74927c5b8f3eb6dfaaa27219",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-10T18:01:50.840000Z",
+          "ended_at": "2026-12-11T19:07:08.735000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Copilot",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "5bbb631eb04e5dd825da489c",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-10T17:16:56.537000Z",
+          "ended_at": "2026-12-11T21:08:25.346000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Disruption with some GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "b00b6d10aecdd664a05cd078",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-10T16:00:00Z",
+          "ended_at": "2026-12-15T14:33:07.497000Z",
+          "status": "resolved",
+          "severity": "none",
+          "title": "Incident with Multiple GitHub Services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "b3f17f3ae1a7ecf7e706d734",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-07T19:29:21.279000Z",
+          "ended_at": "2026-12-12T01:22:26.017000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Disruption with GitHub Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "c98e3fc172d293645b6f953c",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-04T01:00:28.085000Z",
+          "ended_at": "2026-12-08T19:47:24.660000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "81a304ded5b9d24d71415c99",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-03T11:29:40.634000Z",
+          "ended_at": "2026-12-09T16:26:16.388000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Disruption with some GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "cf2b93a24fd21939d2e6f4ab",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-02T22:24:24.874000Z",
+          "ended_at": "2026-12-17T14:43:27.663000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Disruption with some GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "e86c5e104ac5da04c7b04a26",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-02T16:26:01.677000Z",
+          "ended_at": "2026-12-10T17:27:24.793000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Incident with Webhooks and Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "056cd6e124a6f560c5b367a6",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-02T12:37:44.462000Z",
+          "ended_at": "2026-12-07T16:22:08.327000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Disruption with some GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "55b28fdc1ea56795f364db75",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-01T21:27:08.743000Z",
+          "ended_at": "2026-12-14T16:51:53.209000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Increased latency for GitHub notifications",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "681a8f72db5998d04dd2fb18",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-01T18:47:18.003000Z",
+          "ended_at": "2026-12-09T17:22:15.009000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Intermittent Issues with Release Downloads",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "b2a961fe7c937ad1a91f4b7a",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-12-01T16:18:02.293000Z",
+          "ended_at": "2026-12-07T11:39:35.798000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Temporary degradation of Copilot Connectors (Preview)",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "8bd09c3425b42a2f241b1b2f",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-29T03:22:08.213000Z",
+          "ended_at": "2026-12-03T14:50:00.276000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "8f2cb203b20f9b89c4e9f1cd",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-25T23:06:54.830000Z",
+          "ended_at": "2026-11-26T01:58:51.572000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "LFS degradation for some customers",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "ee8cf034a12ffae1582d8f03",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-25T15:55:19.609000Z",
+          "ended_at": "2026-12-08T18:30:57.649000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Investigating degraded experiences across GitHub products",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "1f56c716659b841b39a9d45e",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-25T11:58:36.151000Z",
+          "ended_at": "2026-12-05T00:42:10.714000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "MAI Code 2 Degredation",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "a5c07e5b392bdea06030389c",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-25T00:08:17.974000Z",
+          "ended_at": "2026-12-01T19:05:59.170000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Disruption with Code Completions and Next Edit Suggestions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "40706b5f31ffbc442fbbf416",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-24T13:44:07.213000Z",
+          "ended_at": "2026-12-08T04:31:04.134000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Degraded Availability for MAI Code 2 in Copilot",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "741322557cf08375b02fb187",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-19T17:06:26.807000Z",
+          "ended_at": "2026-11-20T17:58:43.994000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Disruption with some GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "6fd5bbd67b40eb898e2c8d3b",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-19T15:56:02.730000Z",
+          "ended_at": "2026-11-24T15:37:20.121000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Degraded availability for GPT-6 Luna in Copilot",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "a9d969f2fadd25acd3975c3a",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-18T09:00:12.808000Z",
+          "ended_at": "2026-11-23T17:00:25.976000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Degraded Availability for MAI Code 2 Flash in Copilot",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "7c0a377bdc78a9402fbe3de9",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-16T11:59:40.900000Z",
+          "ended_at": "2026-11-20T18:50:41.400000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Pull Requests",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "27d801ff48112a0c91b7b0c9",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-13T20:13:51.325000Z",
+          "ended_at": "2026-11-13T21:38:45.913000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Copilot experiencing degraded model availability for some GPT models",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "be2038dd52e9e2e0f1f22a86",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-13T15:47:12.290000Z",
+          "ended_at": "2026-11-23T21:45:51.484000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Incident with Pull Requests",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "0373eeefbfe0005eb50a691f",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-12T19:36:45.563000Z",
+          "ended_at": "2026-12-07T14:35:21.545000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Disruption with Email Delivery",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "3e28c880c8a2e083bb0b8b8b",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-12T18:43:13.817000Z",
+          "ended_at": "2026-11-16T18:29:55.024000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Webhooks API",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "9109ae089cf2ec8c2bf91556",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-11T20:48:12.265000Z",
+          "ended_at": "2026-11-20T18:14:41.562000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Impact across multiple GitHub products including Actions, Pages, and Copilot products.",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "024864f248f44f5137bf8cd2",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-11T20:22:20.729000Z",
+          "ended_at": "2026-12-01T19:14:39.371000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Webhooks",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "5508823666b8697f657134e9",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-10T16:10:52.174000Z",
+          "ended_at": "2026-11-13T15:23:49.347000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Incident with Git Operations and Pull Requests",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "dc7eb85f0248d20c542f65ee",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-09T23:16:32.233000Z",
+          "ended_at": "2026-12-04T18:40:34.706000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Degraded availability for GPT-5.3 Codex and GPT-5.6 models in Copilot",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "29334221670269568286ddf2",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-09T18:12:37.242000Z",
+          "ended_at": "2026-11-13T04:16:38.803000Z",
+          "status": "resolved",
+          "severity": "critical",
+          "title": "Incident with Actions and Checks API",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "f3ab50ac87515ae49b71a974",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-09T10:00:35.232000Z",
+          "ended_at": "2026-11-12T19:12:06.040000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Incident with Webhooks and Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "ce464e1b9bed5fcef8800fe2",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-09T05:59:07.851000Z",
+          "ended_at": "2026-11-17T16:53:29.849000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Increased timeouts due to surge in anonymous users",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "9016d4b9ae2e227534049073",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-08T10:36:05.481000Z",
+          "ended_at": "2026-11-16T18:29:59.276000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Increase in timeouts for some unauthenticated users",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "9067b909e01b16b539a79570",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-05T23:36:06.204000Z",
+          "ended_at": "2026-11-13T16:51:57.256000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Degraded performance for multiple GitHub services",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "dd14bbb35e518e0bd5be7fa3",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-05T16:50:11.086000Z",
+          "ended_at": "2026-11-13T04:23:59.352000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "9d468b1518e0555fc1253981",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-04T17:40:33.675000Z",
+          "ended_at": "2026-11-07T01:10:18.506000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Incident with Actions",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "9449897b071e2bac1431e08d",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-04T16:05:31.580000Z",
+          "ended_at": "2026-11-07T01:04:38.647000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Incident with Actions and Pages",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "78dd01a91901f92d824e44e8",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-04T09:49:55.685000Z",
+          "ended_at": "2026-11-16T21:54:50.376000Z",
+          "status": "resolved",
+          "severity": "major",
+          "title": "Incident with Pull Requests, Git Operations and Issues",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "1bba0f31d17b36479f65ddcb",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-04T08:45:00.281000Z",
+          "ended_at": "2026-11-16T16:15:27.574000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Increased task-related errors for Copilot Mission Control",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "689f7fcd4d42ee10cd3bcb85",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-03T20:57:14.438000Z",
+          "ended_at": "2026-11-06T23:36:05.165000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with Git Operations",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "7ea0fe3e776a0ae5f1937805",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-03T13:25:19.620000Z",
+          "ended_at": "2026-11-16T22:10:00.278000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Incident with API, Git, and Copilot requests",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        },
+        {
+          "schema": "oncall.public.observation.v1",
+          "source_id": "github-status",
+          "source_kind": "statuspage",
+          "incident_id": "054b76de15872f71bbaac045",
+          "observed_at": "2026-12-31T07:28:26.551138Z",
+          "started_at": "2026-11-02T17:46:23.166000Z",
+          "ended_at": "2026-11-17T17:04:43.962000Z",
+          "status": "resolved",
+          "severity": "minor",
+          "title": "Elevated errors on GPT-5.4 Nano",
+          "entities": [],
+          "signals": [
+            "public_status_incident"
+          ],
+          "source_url": "https://www.githubstatus.com/api/v2/incidents.json",
+          "source_sha256": "33be0e2dc1bf3df538e819673953f4d498dd08d5df8be65d18aeb6b2f2b09cff"
+        }
+      ]
+    }
+  ],
+  "snapshot_type": "online_check_snapshot",
+  "digest": "a865d06607a1774cedb77ad54834da97d0decdc26d54dec7da8ed15fa5f070bb"
+}

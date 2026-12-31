@@ -1,0 +1,20 @@
+{
+  "teams": [
+    {
+      "id": "operations",
+      "name": "平台运维",
+      "members": ["duty.zhang"],
+      "services": ["ai-oncall-agent"]
+    },
+    {
+      "id": "payments",
+      "name": "支付服务",
+      "members": ["duty.li"],
+      "services": ["payment-gateway"]
+    }
+  ],
+  "issuer": "https://id.example.org",
+  "subjects": {
+    "duty.zhang": "replace-with-real-subject"
+  }
+}

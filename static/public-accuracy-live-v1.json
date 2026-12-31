@@ -1,0 +1,871 @@
+{
+  "schema": "oncall.public.accuracy.live.v1",
+  "production_eligible": false,
+  "run": "public-accuracy-v2-live",
+  "model": "qwen-max",
+  "before": {
+    "execution": {
+      "n": 34,
+      "d": 34,
+      "rate": 1.0,
+      "wilson95": [
+        0.8984854458466761,
+        0.9999999999999999
+      ]
+    },
+    "decisions": {
+      "candidate": 34
+    },
+    "tokens": {
+      "input_tokens": 9923,
+      "output_tokens": 498
+    },
+    "p95_ms": 1123,
+    "proposal": {
+      "component": {
+        "n": 8,
+        "d": 34,
+        "rate": 0.23529411764705882,
+        "wilson95": [
+          0.12436985532639575,
+          0.3999613792253638
+        ]
+      },
+      "mechanism": {
+        "n": 6,
+        "d": 34,
+        "rate": 0.17647058823529413,
+        "wilson95": [
+          0.0834896904537232,
+          0.33513737399842747
+        ]
+      },
+      "joint": {
+        "n": 3,
+        "d": 34,
+        "rate": 0.08823529411764706,
+        "wilson95": [
+          0.030465943674648555,
+          0.22960486562808868
+        ]
+      }
+    },
+    "wrong_forced_choice": {
+      "n": 31,
+      "d": 34,
+      "rate": 0.9117647058823529,
+      "wilson95": [
+        0.7703951343719113,
+        0.9695340563253514
+      ]
+    }
+  },
+  "after": {
+    "execution": {
+      "n": 34,
+      "d": 34,
+      "rate": 1.0,
+      "wilson95": [
+        0.8984854458466761,
+        0.9999999999999999
+      ]
+    },
+    "decisions": {
+      "candidate": 34
+    },
+    "tokens": {
+      "input_tokens": 19105,
+      "output_tokens": 491
+    },
+    "p95_ms": 1494,
+    "proposal": {
+      "component": {
+        "n": 11,
+        "d": 34,
+        "rate": 0.3235294117647059,
+        "wilson95": [
+          0.1913164356402551,
+          0.49157105406091794
+        ]
+      },
+      "mechanism": {
+        "n": 9,
+        "d": 34,
+        "rate": 0.2647058823529412,
+        "wilson95": [
+          0.14601190677211745,
+          0.43117141282944665
+        ]
+      },
+      "joint": {
+        "n": 5,
+        "d": 34,
+        "rate": 0.14705882352941177,
+        "wilson95": [
+          0.06449441444782457,
+          0.3012805649545216
+        ]
+      }
+    },
+    "wrong_forced_choice": {
+      "n": 29,
+      "d": 34,
+      "rate": 0.8529411764705882,
+      "wilson95": [
+        0.6987194350454783,
+        0.9355055855521753
+      ]
+    }
+  },
+  "protocol": "c27591ad8a31ebc3b22b50f4902796d87a0f9225073141087b13709b21354f55",
+  "cases": {
+    "00b215b802e571f3d250dbcf": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "0abdcccd424a8086e5107100": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "0baa260acb6468046da27273": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "10e1f890e02fc25348e2f120": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "16f8d921214667404bbdfc71": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "17a5b3913fab7acc2584adc3": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "1ed27cc57a0a100051b31886": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "22a2dd463b6e07a2dc1ebbae": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "2451a69cf4e7131b20a761ca": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "5bfc367687b181d298ca9dbd": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "5ed799196e64e379e6f527eb": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "62fd5057847ae63612fb69b6": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "75f09b30302db056f857e145": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "76f161df38c1401ffe2d5222": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "7c320d834de5316f61d60e5f": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "82be1f5b16e15cc32acd90e4": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "931301752f84367b00133d59": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      }
+    },
+    "949d8b5a65ffcadc6309972d": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "966322fd89024f2e7c5ab93a": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      }
+    },
+    "9b275ad9c781250c7a2b984f": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "9bda9ca667d5b59160b990b4": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "a08798dbe1d448648b2e6a6f": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "aacaaf9b81c4ac7275b5c612": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "ac7e9bfefc5c448fbdcf7faa": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "b6f1c9e92a8cbb17f1699645": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "b7971142d171ef9ca0f56c87": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "c123463e327d7d2d81a4644f": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      }
+    },
+    "cd0ac16a378b55772f086527": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": true,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "ce8a06a5ad4fbd6fd67c89bb": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      }
+    },
+    "d94fef59248baabd708f1449": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "e1dc3891f76d65155a6f0e59": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "ebe844093b88d68c58540afe": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "ec70c68393b45fefb95243fb": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      }
+    },
+    "f8af8a6ca0bce4056d547ea6": {
+      "before": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": false,
+          "mechanism": false,
+          "joint": false
+        },
+        "confirmed": false
+      },
+      "after": {
+        "ok": true,
+        "decision": "candidate",
+        "proposal": {
+          "component": true,
+          "mechanism": true,
+          "joint": true
+        },
+        "confirmed": false
+      }
+    }
+  }
+}

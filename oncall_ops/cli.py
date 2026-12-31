@@ -14,10 +14,18 @@ from datetime import datetime
 from pathlib import Path
 
 from app.local_env import protect_env_file, validate_strong_credentials
-from oncall_ops.common import atomic_json, read_env
+from oncall_ops.common import atomic_json, read_env, virtualenv_python
+from oncall_ops.compose_start import start_project_services
 from oncall_ops.native_health import native_ready
 from oncall_ops.runtime import ManagedRuntime
+from oncall_ops.spool_mount import SPOOL_PATH, spool_enabled
 from oncall_ops.supervisor import ServiceSpec, Supervisor, lock_is_available
+from oncall_ops.worker_catalog import (
+    CATALOG,
+    check_image_catalog,
+    check_pinned_catalog,
+    configured_catalog,
+)
 
 
 def validate_managed_credentials(environment: dict) -> None:
@@ -42,7 +50,8 @@ def build_environment(root: Path, data_root: Path, config_root: Path) -> dict:
     })
     environment.setdefault('NO_PROXY', 'localhost,127.0.0.1,::1,host.docker.internal')
     # Docker containers use their own /app roots, not Windows host paths.
-    environment['CLS_LOG_SPOOL_DOCKER_PATH'] = str((Path(data_root) / 'logs' / 'cls-events').resolve())
+    if not spool_enabled(environment) or not environment.get(SPOOL_PATH):
+        environment[SPOOL_PATH] = str((Path(data_root) / 'logs' / 'cls-events').resolve())
     return environment
 
 
@@ -54,9 +63,21 @@ def refresh_release_services(services, state: Path):
     root, python = Path(record['path']).resolve(), str(record['python'])
     if not root.is_dir() or not Path(python).is_absolute():
         raise ValueError('Active release pointer is invalid')
+    catalog = None
+    if 'catalog_sha256' in record or (root / 'Dockerfile.worker').exists():
+        from oncall_ops.releases import validate_release
+
+        manifest = validate_release(Path(record['path']))
+        if manifest['version'] != record['version'] or not check_pinned_catalog(record, manifest):
+            raise ValueError('Active release catalog identity is invalid')
+        catalog = str(root / CATALOG)
     for service in services:
         service.cwd = root
         service.command[0] = python
+        if catalog:
+            # Only the catalog belongs to the release. Leave secrets, business
+            # sources, uploads and the shared configuration root untouched.
+            service.env = {**(service.env or {}), 'SERVICE_CATALOG_PATH': catalog}
 
 
 def _fresh_status(path: Path):
@@ -107,14 +128,11 @@ def _supervise(args, root, data, configuration, state, environment):
         services,
         shutdown_timeout=40,
         run_id=environment.get('ONCALL_SUPERVISOR_RUN_ID'),
+        before_resume=lambda: refresh_release_services(services, state),
     )
     try:
         supervisor.start()
         while not supervisor.snapshot()['stopping']:
-            # The release driver publishes the pointer before clearing pause.
-            # Refresh while all old children are stopped; shared roots remain in env.
-            if supervisor.paused:
-                refresh_release_services(services, state)
             supervisor.tick()
             time.sleep(0.5)
     finally:
@@ -139,6 +157,7 @@ def _start(args, root, data, configuration, state, environment):
     environment['MCP_CLS_DOCKER_URL'] = f'http://host.docker.internal:{3000 if official else 8003}/mcp'
     active = state / 'active-release.json'
     record = None
+    catalog_hash = None
     if active.exists():
         from oncall_ops.releases import validate_release
 
@@ -149,22 +168,15 @@ def _start(args, root, data, configuration, state, environment):
             raise ValueError('Active release identity or Worker image is invalid')
         if not Path(record['python']).is_file():
             raise ValueError('Active release Python is missing; no application version was changed')
+        catalog_hash = check_pinned_catalog(record, manifest)
         environment['ONCALL_WORKER_IMAGE'] = record['worker_image']
     docker = DockerRunner(args.docker, environment=environment, env_file=configuration / '.env')
     docker.run(['info', '--format', '{{.ServerVersion}}'])
-    compose = ['compose', '-f', str(root / 'vector-database.yml'), '--env-file', str(configuration / '.env')]
-    if record:
-        # A restart uses the previously checked schema and immutable image. Running
-        # old migration code or rebuilding from the developer checkout breaks rollback.
-        docker.run([*compose, 'up', '-d', '--no-build', '--wait',
-                    'postgres', 'rabbitmq', 'etcd', 'minio', 'standalone'], cwd=root, timeout=600)
-        docker.run([*compose, 'up', '-d', '--no-deps', '--no-build',
-                    'diagnosis-critical-worker', 'diagnosis-default-worker',
-                    'remediation-worker', 'outbox-publisher'], cwd=root, timeout=180)
-    else:
-        docker.run([*compose, 'up', '-d', '--build'], cwd=root, timeout=1800)
+    if catalog_hash:
+        check_image_catalog(docker.run, record['worker_image'], catalog_hash)
+    start_project_services(docker, root, data, environment, pinned=bool(record))
     docker.run(['compose', '-p', 'oncallagent-monitoring', '-f', str(root / 'monitoring.yml'),
-                '--env-file', str(configuration / '.env'), 'up', '-d', '--build'], cwd=root, timeout=600)
+                'up', '-d', '--build'], cwd=root, timeout=600)
     if args.foreground:
         return _supervise(args, root, data, configuration, state, environment)
     expected_run_id = uuid.uuid4().hex
@@ -241,7 +253,9 @@ def main(argv=None):
     root = args.root.resolve()
     data, configuration = (args.data_root or root).resolve(), (args.config_root or root).resolve()
     state = data / '.runtime' / 'operations'
-    args.python = str(Path(args.python).resolve()) if args.python else str(root / '.venv' / 'Scripts' / 'python.exe')
+    # A POSIX venv commonly symlinks its interpreter to the host Python.
+    # Running the resolved target would discard the environment's dependencies.
+    args.python = os.path.abspath(args.python) if args.python else str(virtualenv_python(root))
     try:
         if args.command == 'status':
             value = _fresh_status(state / 'runtime' / 'supervisor.json')
@@ -277,7 +291,11 @@ def main(argv=None):
         if args.command == 'package':
             from oncall_ops.releases import package_release
 
-            path = package_release(root, state / 'releases', args.version, compatible_schemas=args.schema)
+            path = package_release(
+                root, state / 'releases', args.version, compatible_schemas=args.schema,
+                catalog_path=configured_catalog(configuration, environment),
+                environment=environment, python=args.python,
+            )
             print(json.dumps({'release': str(path)}, ensure_ascii=False))
             return 0
         from oncall_ops.docker import DockerRunner
@@ -305,11 +323,11 @@ def main(argv=None):
             driver = ReleaseDriver(root, state, python=args.python, config_root=configuration, data_root=data,
                                    docker=args.docker, api_url=f'http://127.0.0.1:{environment.get("PORT", "9900")}',
                                    auth_token_env='API_KEY')
-            release = args.release if args.command == 'deploy' else Path(json.loads(
-                (state / 'active-release.json').read_text(encoding='utf-8'))['previous']['path'])
+            release = args.release if args.command == 'deploy' else None
             print('Maintenance window: application code and Worker images will switch together.', file=sys.stderr)
-            print(json.dumps(activate_release(release, state, driver=driver,
-                                             bootstrap=getattr(args, 'bootstrap', False)), ensure_ascii=False))
+            result = activate_release(release, state, driver=driver, rollback=args.command == 'rollback',
+                                      bootstrap=getattr(args, 'bootstrap', False))
+            print(json.dumps(result, ensure_ascii=False))
         return 0
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
         # Operational modules use public errors; never print subprocess output/env.

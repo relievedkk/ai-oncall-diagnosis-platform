@@ -13,6 +13,44 @@ def runner():
     return adapter
 
 
+def test_broker_probes_wait_for_management_and_run_as_service_account(monkeypatch):
+    adapter = runner()
+    seen = []
+
+    def management(*args):
+        seen.append(('api', *args))
+        if len(seen) == 1:
+            raise ConnectionRefusedError()
+
+    def run(args, **kwargs):
+        seen.append(tuple(args))
+        return 'running'
+
+    monkeypatch.setattr('oncall_ops.docker.time.sleep', lambda _: None)
+    adapter._rabbit, adapter.run = management, run
+    adapter.wait_healthy([{'id': 'new', 'service': 'rabbitmq'}], timeout=2)
+    assert seen == [
+        ('api', 'new', 'GET', 'overview'),
+        ('inspect', '--format', '{{.State.Status}}', 'new'),
+        ('api', 'new', 'GET', 'overview'),
+        ('exec', '--user', 'rabbitmq', 'new', 'rabbitmq-diagnostics', '-q', 'ping'),
+    ]
+
+
+def test_cold_drill_exited_component_fails_promptly_without_private_output():
+    adapter = runner()
+
+    def run(args, **kwargs):
+        if args[0] == 'inspect':
+            return 'exited'
+        raise DockerUnavailable('private detail')
+
+    adapter.run = run
+    with pytest.raises(DockerUnavailable, match='postgres exited') as exc:
+        adapter.wait_healthy([{'id': 'fresh', 'service': 'postgres'}])
+    assert 'private detail' not in str(exc.value)
+
+
 def test_helper_is_owned_and_never_pulls(tmp_path):
     adapter = runner()
     calls = []

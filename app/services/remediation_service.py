@@ -11,16 +11,20 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from app.config import config
+from app.core.data_safety import redact_sensitive
 from app.core.evidence import decode_evidence_result, evidence_response_layers, valid_evidence
-from app.core.remediation_evidence import evidence_authority_deadline
+from app.core.remediation_evidence import evidence_authority_deadline, frozen_evidence_authorizes
 from app.harness.contracts import (
     ActionIntent,
     ActionStatus,
     GatewayEvent,
+    PolicyDecision,
     PolicyVerdict,
     RemediationMode,
+    ScaleOutIntent,
 )
 from app.harness.policy import EvidenceSignal, PolicyContext, PolicyEngine
+from app.harness.scale_control import LIVE_ADAPTER, LIVE_REASON, profile, replica_evidence
 from app.repositories.remediation import RemediationRepository, remediation_repository
 from app.services.service_catalog import ServiceCatalog, service_catalog
 
@@ -95,8 +99,31 @@ class RemediationService:
         intent: ActionIntent,
         evidence: list[dict[str, Any]],
         requested_by: str = "agent",
-        *, execution_token: str | None = None,
+        *,
+        execution_token: str | None = None,
     ) -> dict[str, Any]:
+        # A model cannot supply this grant. Query a fixed read-only rule outside
+        # the global proposal lock and validate both original and new evidence.
+        binding = None
+        if config.remediation_adapter == LIVE_ADAPTER and isinstance(intent, ScaleOutIntent):
+            try:
+                binding = profile(
+                    intent.service_name, self.catalog.remediation_policy(intent.service_name)
+                )
+            except ValueError:
+                pass
+            if binding and any(
+                item.get("evidence_type") == "metric"
+                and _validate_authorizing_evidence(item, intent, self.catalog, self._now())[0]
+                for item in evidence[:MAX_EVIDENCE_ITEMS]
+            ):
+                baseline = await replica_evidence(intent.service_name)
+                if baseline:
+                    evidence = [baseline, *evidence[: MAX_EVIDENCE_ITEMS - 1]]
+                else:
+                    binding = None
+            else:
+                binding = None
         async with self.repository.proposal_guard():
             now = self._now()
             await self.repository.expire_due_approvals(now)
@@ -107,6 +134,7 @@ class RemediationService:
                 requested_by,
                 now,
                 execution_token,
+                binding,
             )
 
     async def _propose_under_guard(
@@ -117,6 +145,7 @@ class RemediationService:
         requested_by: str,
         now: datetime,
         execution_token: str | None = None,
+        binding: str | None = None,
     ) -> dict[str, Any]:
         service_policy = self.catalog.remediation_policy(intent.service_name)
         # Validate at the public authority boundary, even when the caller already
@@ -149,6 +178,24 @@ class RemediationService:
             service_circuit_open=await self.repository.is_circuit_open(intent.service_name),
         )
         decision = self.policy_engine.evaluate(intent, context)
+        if config.remediation_adapter == LIVE_ADAPTER and decision.verdict != PolicyVerdict.DENY:
+            if (
+                binding
+                and decision.verdict == PolicyVerdict.REQUIRE_APPROVAL
+                and binding == profile(intent.service_name, service_policy)
+                and snapshot[0]["success"]
+                and any(
+                    item["success"] and item["evidence_type"] == "metric" for item in snapshot[1:]
+                )
+            ):
+                snapshot[0].update(scale_profile=binding, baseline=context.live_replica_count)
+                decision = decision.model_copy(update={"reason_code": LIVE_REASON})
+            else:
+                decision = PolicyDecision(
+                    verdict=PolicyVerdict.DENY,
+                    risk_level=decision.risk_level,
+                    reason_code="scale_https_not_authorized",
+                )
 
         status = ActionStatus.PROPOSED
         enqueue = decision.verdict is PolicyVerdict.ALLOW
@@ -163,11 +210,24 @@ class RemediationService:
                 now + timedelta(seconds=config.remediation_approval_expiry_seconds),
                 evidence_authority_deadline(intent.model_dump(mode="json"), snapshot, now) or now,
             )
+            if decision.reason_code == LIVE_REASON:
+                # Both the baseline and the diagnosis metric must still be fresh.
+                approval_expires_at = min(
+                    approval_expires_at,
+                    datetime.fromisoformat(snapshot[0]["valid_until"]),
+                    evidence_authority_deadline(intent.model_dump(mode="json"), snapshot[1:], now)
+                    or now,
+                )
 
         intent_payload = intent.model_dump(mode="json")
+        intent_payload["reason"] = redact_sensitive(intent_payload["reason"])[:512]
+        # A second explanation for the same scale operation is not a new grant.
+        identity = intent_payload.copy()
+        if config.remediation_adapter == LIVE_ADAPTER:
+            identity.pop("reason", None)
         intent_digest = hashlib.sha256(
             json.dumps(
-                intent_payload,
+                identity,
                 ensure_ascii=False,
                 sort_keys=True,
                 separators=(",", ":"),
@@ -184,14 +244,21 @@ class RemediationService:
             "intent_payload": intent_payload,
             "evidence_snapshot": snapshot,
             "policy_decision": decision.verdict.value,
-            "policy_reason": decision.reason_code,
+            "policy_reason": (
+                f"scale_https_{decision.reason_code}"
+                if config.remediation_adapter == LIVE_ADAPTER
+                and not decision.reason_code.startswith("scale_https_")
+                else decision.reason_code
+            ),
             "requested_by": (requested_by or "agent")[:128],
             "approval_expires_at": approval_expires_at,
             "created_at": now,
             "updated_at": now,
             "completed_at": completed_at,
         }
-        action, _created = await self.repository.create(values, enqueue=enqueue, execution_token=execution_token)
+        action, _created = await self.repository.create(
+            values, enqueue=enqueue, execution_token=execution_token
+        )
         return action
 
     async def decide(
@@ -200,7 +267,31 @@ class RemediationService:
         decision: Literal["approve", "reject"],
         principal_id: str,
         now: datetime | None = None,
+        *,
+        confirm_service: str | None = None,
     ) -> dict[str, Any]:
+        if decision == "approve":
+            current = await self.repository.get(action_id)
+            if current is None:
+                raise RemediationNotFound(action_id)
+            if current.get("policy_reason") == LIVE_REASON:
+                checked_at = now or self._now()
+                if current["status"] == "expired" or (
+                    current["status"] == "awaiting_approval"
+                    and current.get("approval_expires_at")
+                    and current["approval_expires_at"] <= checked_at
+                ):
+                    await self.repository.expire_due_approvals(checked_at)
+                    raise RemediationExpired(action_id)
+                if (
+                    current["status"] != "awaiting_approval"
+                    or confirm_service != current["target_service"]
+                ):
+                    raise RemediationConflict("target confirmation required")
+                try:
+                    await self.validate_scale_grant(current, principal_id, checked_at)
+                except (KeyError, IndexError, TypeError, ValueError, RuntimeError) as exc:
+                    raise RemediationConflict("scale grant no longer valid") from exc
         result = await self.repository.decide(
             action_id,
             decision,
@@ -217,6 +308,58 @@ class RemediationService:
         if action is None:
             raise RemediationNotFound(action_id)
         return action
+
+    async def validate_scale_grant(
+        self,
+        action: dict[str, Any],
+        principal: str,
+        now: datetime,
+        *,
+        recovery: bool = False,
+    ) -> int:
+        """Check the immutable grant against the current catalog, incident and user."""
+        service = action["target_service"]
+        intent = action["intent_payload"]
+        snapshot = action["evidence_snapshot"]
+        baseline = snapshot[0]["baseline"]
+        # Re-read the allowlist so withdrawal takes effect even on a warm worker.
+        policy = ServiceCatalog(str(self.catalog.path)).remediation_policy(service)
+        if (
+            action["policy_reason"] != LIVE_REASON
+            or action["policy_decision"] != "require_approval"
+            or action["action_type"] != "scale_out"
+            or intent["action_type"] != "scale_out"
+            or intent["service_name"] != service
+            or intent["replicas_delta"] != 1
+            or not isinstance(principal, str)
+            or not principal.isascii()
+            or not principal.isdecimal()
+            or not 0 < int(principal) < 2**63
+            or str(int(principal)) != principal
+            or principal == action["requested_by"]
+            or snapshot[0]["scale_profile"] != profile(service, policy)
+            or type(snapshot[0].get("diagnosis_attempt")) is not int
+            or not snapshot[0].get("report_sha256")
+            or type(baseline) is not int
+            or not 1 <= baseline < policy["max_replicas"]
+            or await self.repository.is_circuit_open(service)
+        ):
+            raise ValueError("invalid scale grant")
+        if not recovery and (
+            now >= action["approval_expires_at"]
+            or not frozen_evidence_authorizes(intent, snapshot[:1], now)
+            or not frozen_evidence_authorizes(intent, snapshot[1:], now)
+        ):
+            raise ValueError("stale scale grant")
+        if not await self.repository.control_authorized(
+            action["diagnosis_id"],
+            service,
+            int(principal),
+            snapshot[0],
+            recovery=recovery,
+        ):
+            raise ValueError("scale proposal no longer matches its diagnosis")
+        return baseline
 
     async def apply_gateway_event(
         self,
@@ -325,11 +468,17 @@ def _freeze_evidence(
         snapshot.append(
             {
                 "evidence_type": str(item.get("evidence_type", "unknown"))[:64],
+                **(
+                    {"evidence_ref": item["evidence_ref"]}
+                    if config.remediation_adapter == LIVE_ADAPTER
+                    and isinstance(item.get("evidence_ref"), str)
+                    else {}
+                ),
                 "source": str(item.get("source", "unknown"))[:128],
                 "success": valid,
                 "collected_at": str(collected_at)[:64],
                 "sha256": hashlib.sha256(serialized.encode("utf-8")).hexdigest(),
-                "summary": summary[:MAX_EVIDENCE_SUMMARY],
+                "summary": redact_sensitive(summary)[:MAX_EVIDENCE_SUMMARY],
                 "validation_reason": reason,
                 "validated_at": now.isoformat(),
                 "valid_until": valid_until.isoformat() if valid_until else None,

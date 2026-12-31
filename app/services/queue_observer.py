@@ -13,6 +13,7 @@ from loguru import logger
 
 from app.config import config
 from app.core.metrics import (
+    DIAGNOSIS_EXPIRED_LEASES,
     DIAGNOSIS_JOBS,
     DIAGNOSIS_OLDEST_WAITING_SECONDS,
     DIAGNOSIS_RECENT_FAILURES,
@@ -79,6 +80,7 @@ class QueueObserver:
 
     async def collect_once(self) -> dict[str, Any]:
         database = await self.repository.get_operational_metrics()
+        DIAGNOSIS_EXPIRED_LEASES.set(database.get("expired_leases", 0))
         DIAGNOSIS_RECENT_FAILURES.set(database.get("recent_failure_count", 0))
         DIAGNOSIS_OLDEST_WAITING_SECONDS.set(database.get("oldest_waiting_seconds", 0))
         for status in (

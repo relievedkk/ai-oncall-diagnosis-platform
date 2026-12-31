@@ -6,7 +6,10 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from app.config import config
+from app.core.data_safety import redact_sensitive
 from app.harness.contracts import ActionStatus
+from app.harness.scale_control import LIVE_ADAPTER, LIVE_REASON
 from app.models.remediation import (
     DecisionRequest,
     RemediationActionResponse,
@@ -50,13 +53,28 @@ def _safe_payload(value: Any, depth: int = 0) -> Any:
     if isinstance(value, list):
         return [_safe_payload(item, depth + 1) for item in value[:32]]
     if isinstance(value, str):
-        return value[:512]
+        return redact_sensitive(value)[:512]
     if isinstance(value, bool | int | float) or value is None:
         return value
     return str(value)[:512]
 
 
 def _response(action: dict[str, Any]) -> RemediationActionResponse:
+    live = action.get("policy_reason") == LIVE_REASON
+    evidence = action.get("evidence_snapshot") or []
+    failure_reason = None
+    error = str(action.get("error") or "")
+    if action.get("circuit_breaker_open"):
+        failure_reason = "结果不确定或回滚失败，已阻止本服务后续处置。请人工核对控制端状态。"
+    elif error:
+        if error.startswith("frozen_evidence"):
+            failure_reason = "证据已过期或与服务不匹配"
+        elif error.startswith("prepare failed"):
+            failure_reason = "执行前检查失败，请核对控制端连接、当前副本数和健康状态"
+        elif error.startswith("adapter reported"):
+            failure_reason = "控制端拒绝了变更请求"
+        else:
+            failure_reason = "执行已停止，请核对审批、策略、告警状态和执行记录"
     return RemediationActionResponse(
         id=str(action["id"]),
         diagnosis_id=str(action["diagnosis_id"]),
@@ -64,8 +82,19 @@ def _response(action: dict[str, Any]) -> RemediationActionResponse:
         target_service=str(action["target_service"]),
         risk_level=action["risk_level"],
         status=action["status"],
-        intent=action["intent_payload"],
-        evidence=action.get("evidence_snapshot") or [],
+        intent={
+            **action["intent_payload"],
+            "reason": redact_sensitive(action["intent_payload"]["reason"])[:512],
+        },
+        evidence=[
+            {**item, "summary": redact_sensitive(item["summary"])[:256]} for item in evidence
+        ],
+        adapter=LIVE_ADAPTER
+        if live or str(action["policy_reason"]).startswith("scale_https_")
+        else "dry_run",
+        baseline_replicas=evidence[0].get("baseline") if live and evidence else None,
+        circuit_breaker_open=bool(action.get("circuit_breaker_open")),
+        failure_reason=failure_reason,
         policy_decision=action["policy_decision"],
         policy_reason=str(action["policy_reason"]),
         requested_by=str(action["requested_by"]),
@@ -90,7 +119,11 @@ async def list_remediations(
         status=status_filter.value if status_filter is not None else None,
         limit=limit,
     )
-    return RemediationListResponse(items=[_response(action) for action in actions])
+    return RemediationListResponse(
+        items=[_response(action) for action in actions],
+        adapter=config.remediation_adapter,
+        mode=config.remediation_mode,
+    )
 
 
 @router.get("/remediations/{action_id}", response_model=RemediationActionResponse)
@@ -126,6 +159,7 @@ async def decide_remediation(
             action_id,
             payload.decision,
             str(principal.user_id),
+            **({"confirm_service": payload.confirm_service} if payload.confirm_service else {}),
         )
     except RemediationNotFound as exc:
         raise HTTPException(status_code=404, detail="Remediation action not found") from exc

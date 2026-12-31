@@ -49,6 +49,27 @@ def test_service_only_keeps_localization_without_asserting_cause():
     assert not result["confirmed"] and result["candidate_fault"] == "unknown"
 
 
+def test_service_only_with_null_id_is_safe_abstention():
+    p = packet()
+    result = engine.validate_choice(
+        p, engine.SinglePassChoice(hypothesis_id=None, decision="service_only", reason="uncertain")
+    )
+    assert result["service"] is None and result["fault"] == "unknown"
+    assert result["status"] == "insufficient_evidence"
+    assert "model_service_only" in result["downgrade_reasons"]
+
+
+def test_service_only_with_unknown_id_is_rejected():
+    p = packet()
+    with pytest.raises(ValueError, match="unknown_hypothesis_id"):
+        engine.validate_choice(
+            p,
+            engine.SinglePassChoice(
+                hypothesis_id="SECRET", decision="service_only", reason="uncertain"
+            ),
+        )
+
+
 def test_unknown_does_not_get_automatic_top_rank_fallback():
     p = packet()
     result = engine.validate_choice(p, choice(p, decision="unknown", hypothesis_id=None))

@@ -12,6 +12,21 @@ from pathlib import Path
 from starlette.responses import JSONResponse
 
 
+def pod_draining() -> bool:
+    """The Kubernetes preStop hook sets this local marker before SIGTERM."""
+    marker = os.environ.get("ONCALL_DRAIN_FILE")
+    if not marker:
+        return False
+    try:
+        Path(marker).stat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        # Never accept new work when local admission state is unreadable.
+        return True
+    return True
+
+
 class MaintenanceController:
     def __init__(self, state_root: Path | None, run_id: str):
         self.root = Path(state_root).resolve() if state_root else None
@@ -74,7 +89,7 @@ class MaintenanceMiddleware:
         ) and not path.startswith('/api/auth/')
         if not tracked:
             return await self.app(scope, receive, send)
-        if self.controller.read_control()['maintenance']:
+        if pod_draining() or self.controller.read_control()['maintenance']:
             return await JSONResponse(
                 {'detail': '系统正在维护，已接纳任务继续执行，请稍后重试'},
                 status_code=503, headers={'Retry-After': '5'},

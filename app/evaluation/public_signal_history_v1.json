@@ -1,0 +1,164 @@
+{
+  "active_excluded": 0,
+  "incidents": [
+    {
+      "begin": "2026-02-27T12:37:00+00:00",
+      "end": "2026-02-27T14:35:00+00:00",
+      "id": "6821e41c617c1e3400af",
+      "products": [
+        "0264e86a05099ede7cb1",
+        "8d48f8a641552eaca01f",
+        "d133166f262b2d4c5842",
+        "f663099da01ca52408a2"
+      ],
+      "severity": "low"
+    },
+    {
+      "begin": "2026-06-05T07:00:00+00:00",
+      "end": "2026-06-26T19:00:00+00:00",
+      "id": "9948fb9a2214b414c5ef",
+      "products": [
+        "3057b01e7f96e90f3ed9",
+        "d2a7dc6aa956c90e4040",
+        "dd5b1be9536a353d0305"
+      ],
+      "severity": "medium"
+    },
+    {
+      "begin": "2026-07-14T17:00:00+00:00",
+      "end": "2026-07-15T03:40:00+00:00",
+      "id": "5af3f70e953f1a43da81",
+      "products": [
+        "2fd4b7434b963460d530"
+      ],
+      "severity": "medium"
+    },
+    {
+      "begin": "2026-07-15T23:57:00+00:00",
+      "end": "2026-07-16T12:25:00+00:00",
+      "id": "50a52585f768f299634b",
+      "products": [
+        "04887c0f06e9df360cae",
+        "2fd4b7434b963460d530",
+        "93449a62580f24247125"
+      ],
+      "severity": "medium"
+    },
+    {
+      "begin": "2026-08-20T15:40:00+00:00",
+      "end": "2026-08-20T19:20:00+00:00",
+      "id": "0f1f3222f550059197f9",
+      "products": [
+        "016b82ac54f8d415f242",
+        "183f066aae3b8e02436a",
+        "2358bffd48cb0f92c6c7",
+        "3320aa251e699f2956d3",
+        "355e1c33bec26c9030e3",
+        "38afe016b07acaa93ef7",
+        "3ba7ea41c52d018a1337",
+        "3e1e497ff7e09bdac2ac",
+        "3e2a09c9e166daba9881",
+        "4697ce49d0ea137995e9",
+        "4b598367741de6c7f213",
+        "4c90b82b2a1104f2ef55",
+        "4dc88d341a4bebb753f1",
+        "56296232e996c88200ea",
+        "75c805fb765c2315d97e",
+        "7801656b7ad1b553b389",
+        "7cbf58a416742fcd33d4",
+        "7d078d49ca20d544dab8",
+        "8b393beb6bfca888f75c",
+        "9d7391c5773bd88802fd",
+        "a67761571e6c6630aa7a",
+        "b21ee37bc640f80f620a",
+        "cab0a28708a41d00dc84",
+        "d3fe507948000fab6319",
+        "d9461b61b986cb8f3e54",
+        "fbb5ab200a4d829edbc5",
+        "fff697288272cb23333a"
+      ],
+      "severity": "high"
+    },
+    {
+      "begin": "2026-09-01T14:42:00+00:00",
+      "end": "2026-09-01T18:52:00+00:00",
+      "id": "e4f0c1de5b645e098e63",
+      "products": [
+        "04a4bc8ae095be722429",
+        "3057b01e7f96e90f3ed9",
+        "3320aa251e699f2956d3",
+        "38afe016b07acaa93ef7",
+        "4dc88d341a4bebb753f1",
+        "56296232e996c88200ea",
+        "64315827ea9f1b8ca70d",
+        "704ab460ff84cf6b730e",
+        "75c805fb765c2315d97e",
+        "7801656b7ad1b553b389",
+        "7d078d49ca20d544dab8",
+        "a67761571e6c6630aa7a",
+        "d3fe507948000fab6319",
+        "d64cacf77af27bbba8a5",
+        "dd5b1be9536a353d0305",
+        "fbb5ab200a4d829edbc5"
+      ],
+      "severity": "medium"
+    },
+    {
+      "begin": "2026-10-08T11:00:00+00:00",
+      "end": "2026-10-09T16:46:00+00:00",
+      "id": "80a53fdc16d23468ab3f",
+      "products": [
+        "355e1c33bec26c9030e3"
+      ],
+      "severity": "medium"
+    },
+    {
+      "begin": "2026-10-20T06:00:00+00:00",
+      "end": "2026-10-20T12:08:00+00:00",
+      "id": "6b202fa2e6656c44c459",
+      "products": [
+        "04887c0f06e9df360cae",
+        "04a4bc8ae095be722429",
+        "183f066aae3b8e02436a",
+        "1b54bbc3f1a2a2a83c30",
+        "2fd4b7434b963460d530",
+        "3057b01e7f96e90f3ed9",
+        "3320aa251e699f2956d3",
+        "355e1c33bec26c9030e3",
+        "38afe016b07acaa93ef7",
+        "3e2a09c9e166daba9881",
+        "4053363af1971edf8fcc",
+        "4dc88d341a4bebb753f1",
+        "56296232e996c88200ea",
+        "58d74ddbe75a55b41b61",
+        "5dfaf282ae965d9d43dc",
+        "64315827ea9f1b8ca70d",
+        "65867dd0c883d095ffc6",
+        "704ab460ff84cf6b730e",
+        "75c805fb765c2315d97e",
+        "7801656b7ad1b553b389",
+        "7d078d49ca20d544dab8",
+        "9140024ba655a058d783",
+        "9d7391c5773bd88802fd",
+        "a67761571e6c6630aa7a",
+        "aa569e03b9130f8a1038",
+        "aeadc023532a66940381",
+        "b21ee37bc640f80f620a",
+        "b61b8b6a6862d7863ab0",
+        "cab0a28708a41d00dc84",
+        "d3fe507948000fab6319",
+        "d441404c299207a4826b",
+        "d64cacf77af27bbba8a5",
+        "d769e1b47300ec2f0edc",
+        "d9461b61b986cb8f3e54",
+        "f35c93e40c20d7461236",
+        "f94c1ea94d4ed22d4a7f",
+        "fbb5ab200a4d829edbc5",
+        "fff697288272cb23333a"
+      ],
+      "severity": "medium"
+    }
+  ],
+  "source": "https://status.cloud.google.com/incidents.json",
+  "source_sha256": "ae5918fdda0ca9cc27d5a452ed44ab4bbc823fa6c225ecb0b32e33c273f5b3fa"
+}

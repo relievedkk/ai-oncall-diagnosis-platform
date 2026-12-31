@@ -1,0 +1,9 @@
+{
+  "kind": "NodeList",
+  "apiVersion": "v1",
+  "items": [
+    {"metadata":{"labels":{"kubernetes.io/os":"linux","oncall.io/pool":"ha","kubernetes.io/hostname":"node-a","topology.kubernetes.io/zone":"zone-a"}},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+    {"metadata":{"labels":{"kubernetes.io/os":"linux","oncall.io/pool":"ha","kubernetes.io/hostname":"node-b","topology.kubernetes.io/zone":"zone-b"}},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+    {"metadata":{"labels":{"kubernetes.io/os":"linux","oncall.io/pool":"ha","kubernetes.io/hostname":"node-c","topology.kubernetes.io/zone":"zone-c"}},"status":{"conditions":[{"type":"Ready","status":"True"}]}}
+  ]
+}

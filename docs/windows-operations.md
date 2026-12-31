@@ -44,7 +44,7 @@ notepad .env
 .\scripts\oncall-windows.ps1 probe -Settings 'D:\OnCallConfig\probe.json'
 ```
 
-模板为 `config/windows-operations.example.json`，检查 API `/live`、认证 `/ready`、Prometheus 和 Alertmanager。单次检查有界；连续失败 3 次记录故障，连续成功 2 次记录恢复，状态变化写入 `.runtime\operations\probe\events.jsonl`，当前状态写入 `probe.json`。单次退出码 0 表示本次全部成功，1 表示降级，2 表示运行配置错误。探针拒绝重定向，凭据不进入命令行或结果文件。
+模板为 `config/windows-operations.example.json`，检查 API `/live`、认证 `/ready`、Prometheus 和 Alertmanager。单次检查有界；连续失败 3 次记录故障，连续成功 2 次记录恢复，状态变化写入 `.runtime\operations\probe\events.jsonl`，当前状态写入 `probe.json`。单次退出码 0 表示本次全部成功，1 表示降级，2 表示运行配置错误。探针拒绝重定向，凭据不进入命令行或结果文件。对 `127.0.0.1`、`localhost` 和 `::1` 的请求直连，不读取系统代理。HTTP 探测按需加载协议处理器，HTTPS 保留证书链和主机名校验。超时配置作用于网络操作，实际整次执行还包括调度、状态文件落盘等耗时。
 
 可将运维包与检查配置复制到另一台 Windows 主机并修改目标地址，使用独立探针进程和结果目录。远程 `/ready` 需要机器凭据及受控 HTTPS 入口。同机探针无法通知宿主机整体断电；还须由外部系统检查探针最后运行时间。
 
@@ -100,10 +100,10 @@ API、诊断 Worker 及其他现有模型工厂调用共享 PostgreSQL 租约、
 
 ## 5. 发布与回滚
 
-先完成初始迁移并查询实际 `alembic_version`。以下 `20261024_0011` 仅为本次代码迁移头，必须核对当前环境的实际版本。包声明兼容当前 schema 才允许激活；流程不自动迁移或降级数据库。
+先按[升级顺序](diagnosis-recovery.md#部署顺序)备份、排空和迁移，查询实际 `alembic_version`。本版的迁移头是 `20261230_0017`。当前包和回滚包都须兼容实际版本。发布命令不会自动迁移或降级数据库，不能仅为通过检查而修改兼容性声明。
 
 ```powershell
-.\scripts\oncall-windows.ps1 package -Version 'v1.0.0' -Schema '20261024_0011'
+.\scripts\oncall-windows.ps1 package -Version 'v1.0.0' -Schema '20261230_0017'
 # 用 package 输出的绝对路径。首次纳入版本指针必须显式 Bootstrap：
 .\scripts\oncall-windows.ps1 deploy -Release 'D:\OnCallData\.runtime\operations\releases\v1.0.0' -Bootstrap
 # 后续发布：
@@ -111,7 +111,16 @@ API、诊断 Worker 及其他现有模型工厂调用共享 PostgreSQL 租约、
 .\scripts\oncall-windows.ps1 rollback
 ```
 
-示例路径应替换为实际 `DataRoot`。代码包允许包含当前未提交的前端工作，排除秘密、日志和数据；版本名不能覆盖已有目录。发布时安装各版独立锁定依赖，构建并固定 Worker 镜像 ID，在维护排空后同时切换 API/MCP 和四个 Worker。验证所选 Python、代码目录、运行 ID、健康与业务只读接口，通过后退出维护。开发环境需提前具备依赖源、镜像源和构建缓存。
+示例路径应替换为实际 `DataRoot`。版本名不能覆盖已有目录。打包时保留当前前端文件，排除 `.env`、运行日志和原始回放数据。发布时安装各版独立锁定依赖，构建并固定 Worker 镜像 ID，在维护排空后同时切换 API、MCP 和四个后台服务。验证所选 Python、代码目录、运行 ID、健康与业务只读接口，通过后退出维护。开发环境需提前具备依赖源、镜像源和构建缓存。
+
+### 服务目录与版本的关系
+
+- `package` 从配置根解析 `SERVICE_CATALOG_PATH`，默认为 `config/service_catalog.json`。包内的 `config` 只含通过结构和凭据检查的这一个文件。不要在服务目录或操作手册中存储账号密钥。字段和已配置密钥检查无法识别所有自由文本里的敏感信息。
+- 新发布会核对配置中的目录、发布清单和镜像内文件的 SHA-256。目录发生变化时要打新包。旧包如果漏打目录，会在切换前被拒绝。未使用版本管理的本地 Compose 启动要求工作区目录和配置指定的目录内容一致。
+- 激活后 API 和 MCP 从该版包内读取目录，Worker 使用对应镜像中的 `/app/config/service_catalog.json`。共享凭据、业务来源和数据根保持不变。修改外部服务目录不会改变正在运行的版本。
+- 回退时复用上一版虚拟环境、不可变镜像与目录，先检查安装是否完整。手动回退只选择当前版本记录里的上一版，无需重新拉取依赖或重写共享配置。请保留上一版的安装目录和镜像。若没有可用的上一版，命令会在暂停前退出。
+- Supervisor 收到本次运行的有效恢复指令才重新绑定发布目录。指令缺失、运行标识不匹配或目录校验失败时保持暂停。检查 `supervisor.json` 的 `control_error`、发布指针、清单和 `deployment.json` 后再处理。
+
 
 后续版本健康失败会尝试回到上一兼容版并再次冒烟。切换前排空失败则恢复原先运行的容器与维护状态，成功后允许重试。首次 Bootstrap 没有上一版；回退/恢复失败会保留维护状态并在 `deployment.json` 标记人工处理。检查原/新容器、锁、包哈希和 schema 后处理，不能直接删除 journal 假装发布成功。
 

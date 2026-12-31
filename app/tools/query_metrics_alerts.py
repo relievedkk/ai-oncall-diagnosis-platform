@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -16,9 +17,12 @@ from langchain_core.tools import tool
 from loguru import logger
 
 from app.config import config
+from app.core.data_safety import bounded_tool_result
+from app.core.evidence import is_demo_source
 
 # Prometheus Alerts API 相对 base URL 的路径（与 Query API 的 /api/v1/query 并列）
 ALERTS_API_PATH = "/api/v1/alerts"
+MAX_ALERT_BYTES = 512 * 1024
 
 # 常见 label：在简化输出中带出，便于扫一眼定位服务/实例/级别（不存在则省略）
 COMMON_LABEL_KEYS = ("alertname", "severity", "instance", "job", "namespace", "pod")
@@ -34,7 +38,7 @@ def _parse_active_at(active_at_str: str) -> datetime | None:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
 
@@ -62,22 +66,34 @@ def calculate_duration(active_at_str: str) -> str:
 
 
 async def query_prometheus_alerts_api() -> tuple[dict[str, Any], str | None]:
-    """请求 `GET {prometheus_base_url}/api/v1/alerts`。
-
-    返回 (JSON 体, 错误信息)。成功时第二项为 None；HTTP 或 JSON 解析失败时第一项为空 dict。
-    """
-    base_url = config.prometheus_base_url.rstrip("/")
-    api_url = f"{base_url}{ALERTS_API_PATH}"
-    logger.info("Querying Prometheus alerts: {}", api_url)
+    """Fetch a complete result. An incomplete scan must never be an all-clear."""
+    url = config.prometheus_base_url.rstrip("/") + ALERTS_API_PATH
+    deadline = config.prometheus_request_timeout
     try:
-        async with httpx.AsyncClient(timeout=config.prometheus_request_timeout) as client:
-            resp = await client.get(api_url)
-            resp.raise_for_status()
-            body = resp.json()
-    except httpx.HTTPError as e:
-        return {}, f"failed to query Prometheus alerts: {e}"
-    except json.JSONDecodeError as e:
-        return {}, f"failed to parse response: {e}"
+        async with (
+            asyncio.timeout(deadline),
+            httpx.AsyncClient(
+                timeout=deadline,
+                trust_env=False,
+                follow_redirects=False,
+                headers={"Accept-Encoding": "identity"},
+            ) as client,
+            client.stream("GET", url) as response,
+        ):
+            response.raise_for_status()
+            if response.headers.get("content-encoding", "identity") != "identity":
+                return {}, "unsupported Prometheus response encoding"
+            raw = bytearray()
+            async for block in response.aiter_bytes():
+                if len(raw) + len(block) > MAX_ALERT_BYTES:
+                    return {}, "Prometheus alert response exceeds the size limit"
+                raw.extend(block)
+        body = json.loads(raw)
+        if not isinstance(body, dict):
+            raise ValueError("invalid response")
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError, RecursionError) as exc:
+        logger.warning("Prometheus alert read failed ({})", type(exc).__name__)
+        return {}, "Prometheus 告警查询失败，请核对监控端点与数据格式。"
     return body, None
 
 
@@ -94,64 +110,119 @@ def _pick_common_labels(labels: dict[str, Any]) -> dict[str, Any]:
 
 
 def _simplify_alerts(result: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """将 Prometheus `data.alerts` 转为简化列表，并按 activeAt 从新到旧排序。
-
-    返回 (simplified_alerts, state_counts)。
-    """
-    data = result.get("data") or {}
-    alerts = data.get("alerts") or []
-    if not isinstance(alerts, list):
-        return [], {}
-
-    simplified: list[dict[str, Any]] = []
-    # 若上游偶发重复推送完全相同 labels 的条目，只保留一条（按 labels 身份去重）
-    seen_identity: set[str] = set()
-    state_counts: dict[str, int] = {}
-
-    for alert in alerts:
+    """Only explicit, well-formed lists can establish an empty scan."""
+    data = result.get("data")
+    if (
+        result.get("warnings")
+        or not isinstance(data, dict)
+        or not isinstance(data.get("alerts"), list)
+    ):
+        raise ValueError("incomplete Prometheus alerts")
+    unique: dict[str, dict] = {}
+    for alert in data["alerts"]:
         if not isinstance(alert, dict):
-            continue
-        labels = alert.get("labels") or {}
-        annotations = alert.get("annotations") or {}
-        if not isinstance(labels, dict):
-            labels = {}
-        if not isinstance(annotations, dict):
-            annotations = {}
-
+            raise ValueError("invalid alert")
+        labels = alert.get("labels")
+        state = alert.get("state")
+        annotations = alert.get("annotations", {})
+        if (
+            not isinstance(labels, dict)
+            or not isinstance(labels.get("alertname"), str)
+            or not labels["alertname"].strip()
+            or not all(isinstance(value, str) for value in labels.values())
+            or not isinstance(annotations, dict)
+            or not all(isinstance(value, str) for value in annotations.values())
+            or state not in ("firing", "pending")
+        ):
+            raise ValueError("malformed Prometheus alert")
         identity = _labels_identity(labels)
-        if identity in seen_identity:
+        previous = unique.get(identity)
+        # Deduplicate replicas by complete labels, independent of response order.
+        # A firing alert takes priority over a pending replica.
+        if previous is not None and _priority(previous) >= _priority(alert):
             continue
-        seen_identity.add(identity)
+        unique[identity] = alert
 
-        state = str(alert.get("state", "") or "")
+    simplified = []
+    state_counts: dict[str, int] = {}
+    for alert in unique.values():
+        labels = alert["labels"]
+        annotations = alert.get("annotations", {})
+        state = alert["state"]
         state_counts[state] = state_counts.get(state, 0) + 1
-
         active_at = str(alert.get("activeAt", "") or "")
-        alert_name = str(labels.get("alertname", "") or "")
-
         simplified.append(
             {
-                "alert_name": alert_name,
+                "alert_name": labels["alertname"],
                 "labels": labels,
                 "common_labels": _pick_common_labels(labels),
-                "description": str(annotations.get("description", "") or ""),
-                "summary": str(annotations.get("summary", "") or ""),
+                "description": annotations.get("description", ""),
+                "summary": annotations.get("summary", ""),
                 "state": state,
                 "active_at": active_at,
                 "duration": calculate_duration(active_at),
             }
         )
-
-    # 「最新」：按 activeAt 降序；无法解析的时间排在最后，便于人工扫列表
-    def sort_key(item: dict[str, Any]) -> tuple[int, float]:
-        dt = _parse_active_at(str(item.get("active_at", "")))
-        if dt is None:
-            return (1, 0.0)
-        # (0, -timestamp) 保证新在前；用负的 timestamp 避免 tuple 比较问题
-        return (0, -dt.timestamp())
-
-    simplified.sort(key=sort_key)
+    simplified.sort(
+        key=lambda row: _parse_active_at(row["active_at"]) or datetime.min.replace(tzinfo=UTC),
+        reverse=True,
+    )
     return simplified, state_counts
+
+
+def _priority(alert: dict) -> tuple[bool, datetime]:
+    since = _parse_active_at(str(alert.get("activeAt", "")))
+    return alert["state"] == "firing", since or datetime.min.replace(tzinfo=UTC)
+
+
+def _alert_response(result: dict[str, Any], err: str | None = None) -> str:
+    if err or not isinstance(result, dict) or result.get("status") != "success":
+        return json.dumps(
+            {"success": False, "error": err or "Prometheus 未返回成功状态。"}, ensure_ascii=False
+        )
+    try:
+        simplified, counts = _simplify_alerts(result)
+    except (ValueError, OverflowError, RecursionError):
+        return json.dumps(
+            {
+                "success": False,
+                "error": "告警列表格式异常或存在上游警告，无法确认当前告警数量。",
+            },
+            ensure_ascii=False,
+        )
+    total = len(simplified)
+    data = result["data"]
+    demo = (
+        is_demo_source(result)
+        or is_demo_source(data)
+        or any(is_demo_source(alert) or is_demo_source(alert["labels"]) for alert in data["alerts"])
+    )
+    logger.info("Prometheus alerts query completed: {} alerts, states={}", total, counts)
+    out = {
+        "success": True,
+        **({"is_demo": True} if demo else {}),
+        "alerts": simplified,
+        "state_counts": counts,
+        "total": total,
+        "message": ("演练数据。" if demo else "")
+        + f"已获取 {total} 条告警（按 activeAt 从新到旧），状态分布: {counts}",
+    }
+    safe = bounded_tool_result(out)
+    if safe.get("truncated"):
+        # A complete upstream scan can still be too large for the model's
+        # result budget. Preserve counts without emitting a broken JSON preview.
+        safe = {
+            "success": False,
+            "truncated": True,
+            "data_status": "partial",
+            "error": "tool_result_truncated",
+            "is_demo": demo,
+            "total": total,
+            "state_counts": counts,
+            "message": ("演练数据。" if demo else "")
+            + "告警明细超过工具上限，仅返回去重统计，不能据此确认根因。",
+        }
+    return json.dumps(safe, ensure_ascii=False)
 
 
 @tool
@@ -172,37 +243,4 @@ async def query_prometheus_alerts() -> str:
     Returns:
         str: JSON 字符串。成功时含告警列表与状态统计；失败时含 success=false 与 error。
     """
-    result, err = await query_prometheus_alerts_api()
-    if err:
-        out = {
-            "success": False,
-            "error": err,
-            "message": "Failed to query Prometheus alerts",
-        }
-        return json.dumps(out, ensure_ascii=False, indent=2)
-
-    if result.get("status") != "success":
-        err_msg = (
-            result.get("error")
-            or result.get("errorType")
-            or "Prometheus returned non-success status"
-        )
-        out = {
-            "success": False,
-            "error": str(err_msg),
-            "message": "Failed to query Prometheus alerts",
-        }
-        return json.dumps(out, ensure_ascii=False, indent=2)
-
-    simplified, state_counts = _simplify_alerts(result)
-    out = {
-        "success": True,
-        "alerts": simplified,
-        "state_counts": state_counts,
-        "total": len(simplified),
-        "message": f"已获取 {len(simplified)} 条告警（按 activeAt 从新到旧），状态分布: {state_counts}",
-    }
-    logger.info(
-        "Prometheus alerts query completed: {} alerts, states={}", len(simplified), state_counts
-    )
-    return json.dumps(out, ensure_ascii=False, indent=2)
+    return _alert_response(*await query_prometheus_alerts_api())

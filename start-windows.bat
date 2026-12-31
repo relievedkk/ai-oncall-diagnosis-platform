@@ -56,6 +56,8 @@ set ALERT_WEBHOOK_TOKEN=
 set CLS_SECRET_ID=
 set CLS_SECRET_KEY=
 set CLS_UPLOAD_ENABLED=false
+set ALLOW_MOCK_CLS=false
+set MCP_CLS_MODE=mock
 for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
     if "%%a"=="DASHSCOPE_API_KEY" set DASH_SCOPE_KEY=%%b
     if "%%a"=="API_KEY" set APP_API_KEY=%%b
@@ -64,6 +66,8 @@ for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
     if "%%a"=="TENCENTCLOUD_SECRET_ID" set CLS_SECRET_ID=%%b
     if "%%a"=="TENCENTCLOUD_SECRET_KEY" set CLS_SECRET_KEY=%%b
     if "%%a"=="CLS_UPLOAD_ENABLED" set CLS_UPLOAD_ENABLED=%%b
+    if "%%a"=="ALLOW_MOCK_CLS" set ALLOW_MOCK_CLS=%%b
+    if "%%a"=="MCP_CLS_MODE" set MCP_CLS_MODE=%%b
 )
 if "!DASH_SCOPE_KEY!"=="" (
     echo [ERROR] DASHSCOPE_API_KEY is empty. Edit .env before starting.
@@ -177,23 +181,29 @@ set PYTHON_CMD=.venv\Scripts\python.exe
 
 REM Resolve the CLS MCP endpoint before Docker workers are created.
 REM Host processes use 127.0.0.1; containers use host.docker.internal.
-set MCP_CLS_MODE=mock
 set MCP_CLS_URL=http://127.0.0.1:8003/mcp
 set MCP_CLS_DOCKER_URL=http://host.docker.internal:8003/mcp
-where npx >nul 2>&1
-if not errorlevel 1 (
-    if not "!CLS_SECRET_ID!"=="" (
-        if not "!CLS_SECRET_KEY!"=="" (
-            set MCP_CLS_MODE=official
-            set MCP_CLS_URL=http://127.0.0.1:3000/mcp
-            set MCP_CLS_DOCKER_URL=http://host.docker.internal:3000/mcp
+if /I not "!MCP_CLS_MODE!"=="mock" (
+    where npx >nul 2>&1
+    if not errorlevel 1 (
+        if not "!CLS_SECRET_ID!"=="" (
+            if not "!CLS_SECRET_KEY!"=="" (
+                set MCP_CLS_MODE=official
+                set MCP_CLS_URL=http://127.0.0.1:3000/mcp
+                set MCP_CLS_DOCKER_URL=http://host.docker.internal:3000/mcp
+            )
         )
     )
 )
 
 REM Start Docker Compose (PostgreSQL + RabbitMQ + Milvus + diagnosis workers)
 echo [4/9] Starting databases, RabbitMQ and diagnosis workers...
-call docker compose -f vector-database.yml up -d --build --remove-orphans
+REM Use the same non-root Worker log handoff check as managed startup.
+if exist "%PYTHON_CMD%" (
+    "%PYTHON_CMD%" -m oncall_ops.compose_start
+) else (
+    python -m oncall_ops.compose_start
+)
 if errorlevel 1 (
     echo [ERROR] Docker startup failed, make sure Docker Desktop is running
     pause
@@ -236,7 +246,13 @@ if /I "!MCP_CLS_MODE!"=="official" (
         call powershell -NoProfile -Command "Start-Sleep -Seconds 15"
     )
 ) else (
-    echo [WARNING] Official CLS MCP prerequisites unavailable, falling back to local mock CLS on port 8003
+    if /I not "!ALLOW_MOCK_CLS!"=="true" (
+        echo [ERROR] Official CLS MCP prerequisites unavailable and ALLOW_MOCK_CLS is not true.
+        echo [ERROR] Configure Tencent CLS credentials or explicitly opt in to mock telemetry.
+        pause
+        exit /b 1
+    )
+    echo [WARNING] Explicit ALLOW_MOCK_CLS=true enabled. Starting local mock CLS on port 8003.
     netstat -ano | findstr /R /C:":8003 .*LISTENING" >nul 2>&1
     if not errorlevel 1 (
         echo [INFO] Local CLS mock is already running on port 8003

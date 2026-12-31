@@ -1,0 +1,966 @@
+{
+  "after": {
+    "calibration": {
+      "method": "leave_one_out_beta_smoothed_reliability_bins",
+      "reference_count": 27,
+      "threshold": 0.25,
+      "version": "public-retrieval-loo-beta-v1"
+    },
+    "method": "similarity_top3_leave_one_out_calibration_v1",
+    "summary": {
+      "abstained": 28,
+      "abstention_rate": {
+        "d": 34,
+        "n": 28,
+        "rate": 0.8235294117647058,
+        "wilson95": [
+          0.6648626260015724,
+          0.9165103095462768
+        ]
+      },
+      "component_hit": {
+        "d": 34,
+        "n": 4,
+        "rate": 0.11764705882352941,
+        "wilson95": [
+          0.04671446664882335,
+          0.26620842770371833
+        ]
+      },
+      "coverage": {
+        "d": 34,
+        "n": 6,
+        "rate": 0.17647058823529413,
+        "wilson95": [
+          0.0834896904537232,
+          0.33513737399842747
+        ]
+      },
+      "diagnosed": 6,
+      "exact": {
+        "d": 34,
+        "n": 2,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "failed": 0,
+      "mechanism_hit": {
+        "d": 34,
+        "n": 2,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "missing": 0,
+      "precision_at_coverage": {
+        "d": 6,
+        "n": 2,
+        "rate": 0.3333333333333333,
+        "wilson95": [
+          0.09677141110578041,
+          0.700006684861608
+        ]
+      },
+      "total": 34,
+      "wrong_diagnosis": {
+        "d": 6,
+        "n": 4,
+        "rate": 0.6666666666666666,
+        "wilson95": [
+          0.299993315138392,
+          0.9032285888942195
+        ]
+      }
+    }
+  },
+  "before": {
+    "abstained": 0,
+    "diagnosed": 34,
+    "method": "similarity_top3_forced_v1",
+    "precision_at_coverage": {
+      "d": 34,
+      "n": 5,
+      "rate": 0.14705882352941177,
+      "wilson95": [
+        0.06449441444782457,
+        0.3012805649545216
+      ]
+    }
+  },
+  "dataset": {
+    "catalog_digest": "fe6a788c31b6db29b7ec69926de20e225cf0a271904fa637f583feb2660924f3",
+    "cutoff": "2024-02-20",
+    "publisher": "GitHub",
+    "reference_count": 27,
+    "test_count": 34
+  },
+  "digest": "fef25164c7b146a0efd6b050bcb8a55c8bfa9cfd483454f22195010c5fc4e75e",
+  "generated_at": "2026-12-31T10:24:00Z",
+  "live_model": {
+    "after": {
+      "decisions": {
+        "candidate": 34
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 1494,
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 11,
+          "rate": 0.3235294117647059,
+          "wilson95": [
+            0.1913164356402551,
+            0.49157105406091794
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 5,
+          "rate": 0.14705882352941177,
+          "wilson95": [
+            0.06449441444782457,
+            0.3012805649545216
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 9,
+          "rate": 0.2647058823529412,
+          "wilson95": [
+            0.14601190677211745,
+            0.43117141282944665
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 19105,
+        "output_tokens": 491
+      },
+      "wrong_forced_choice": {
+        "d": 34,
+        "n": 29,
+        "rate": 0.8529411764705882,
+        "wilson95": [
+          0.6987194350454783,
+          0.9355055855521753
+        ]
+      }
+    },
+    "before": {
+      "decisions": {
+        "candidate": 34
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 1123,
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 8,
+          "rate": 0.23529411764705882,
+          "wilson95": [
+            0.12436985532639575,
+            0.3999613792253638
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 3,
+          "rate": 0.08823529411764706,
+          "wilson95": [
+            0.030465943674648555,
+            0.22960486562808868
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 6,
+          "rate": 0.17647058823529413,
+          "wilson95": [
+            0.0834896904537232,
+            0.33513737399842747
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 9923,
+        "output_tokens": 498
+      },
+      "wrong_forced_choice": {
+        "d": 34,
+        "n": 31,
+        "rate": 0.9117647058823529,
+        "wilson95": [
+          0.7703951343719113,
+          0.9695340563253514
+        ]
+      }
+    },
+    "model": "qwen-max",
+    "protocol": "c27591ad8a31ebc3b22b50f4902796d87a0f9225073141087b13709b21354f55",
+    "run": "public-accuracy-v2-live"
+  },
+  "live_model_abstention": {
+    "abstention_enabled": true,
+    "after": {
+      "abstentions": {
+        "d": 34,
+        "n": 26,
+        "rate": 0.7647058823529411,
+        "wilson95": [
+          0.6000386207746361,
+          0.8756301446736042
+        ]
+      },
+      "answered": {
+        "d": 34,
+        "n": 8,
+        "rate": 0.23529411764705882,
+        "wilson95": [
+          0.12436985532639575,
+          0.3999613792253638
+        ]
+      },
+      "confidence": {
+        "abstained_mean": 0.44999999999999996,
+        "answered_mean": 0.75
+      },
+      "decisions": {
+        "abstain": 26,
+        "diagnose": 8
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 5938,
+      "precision_at_coverage": {
+        "d": 8,
+        "n": 2,
+        "rate": 0.25,
+        "wilson95": [
+          0.071479212752109,
+          0.5907245696898311
+        ]
+      },
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 4,
+          "rate": 0.11764705882352941,
+          "wilson95": [
+            0.04671446664882335,
+            0.26620842770371833
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 2,
+          "rate": 0.058823529411764705,
+          "wilson95": [
+            0.016282655210122746,
+            0.19093606904280996
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 3,
+          "rate": 0.08823529411764706,
+          "wilson95": [
+            0.030465943674648555,
+            0.22960486562808868
+          ]
+        }
+      },
+      "public_summary": {
+        "abstained": 26,
+        "coverage": {
+          "d": 34,
+          "n": 8,
+          "rate": 0.23529411764705882,
+          "wilson95": [
+            0.12436985532639575,
+            0.3999613792253638
+          ]
+        },
+        "diagnosed": 8,
+        "precision_at_coverage": {
+          "d": 8,
+          "n": 2,
+          "rate": 0.25,
+          "wilson95": [
+            0.071479212752109,
+            0.5907245696898311
+          ]
+        },
+        "wrong_diagnosis": {
+          "d": 8,
+          "n": 6,
+          "rate": 0.75,
+          "wilson95": [
+            0.40927543031016883,
+            0.9285207872478909
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 30788,
+        "output_tokens": 1778
+      },
+      "wrong_answered": {
+        "d": 8,
+        "n": 6,
+        "rate": 0.75,
+        "wilson95": [
+          0.40927543031016883,
+          0.9285207872478909
+        ]
+      },
+      "wrong_forced_choice": {
+        "d": 8,
+        "n": 6,
+        "rate": 0.75,
+        "wilson95": [
+          0.40927543031016883,
+          0.9285207872478909
+        ]
+      }
+    },
+    "before": {
+      "abstentions": {
+        "d": 34,
+        "n": 32,
+        "rate": 0.9411764705882353,
+        "wilson95": [
+          0.80906393095719,
+          0.9837173447898772
+        ]
+      },
+      "answered": {
+        "d": 34,
+        "n": 2,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "confidence": {
+        "abstained_mean": 0.45625,
+        "answered_mean": 0.75
+      },
+      "decisions": {
+        "abstain": 32,
+        "diagnose": 2
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 3095,
+      "precision_at_coverage": {
+        "d": 2,
+        "n": 0,
+        "rate": 0.0,
+        "wilson95": [
+          0,
+          0.6576197724933469
+        ]
+      },
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        }
+      },
+      "public_summary": {
+        "abstained": 32,
+        "coverage": {
+          "d": 34,
+          "n": 2,
+          "rate": 0.058823529411764705,
+          "wilson95": [
+            0.016282655210122746,
+            0.19093606904280996
+          ]
+        },
+        "diagnosed": 2,
+        "precision_at_coverage": {
+          "d": 2,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.6576197724933469
+          ]
+        },
+        "wrong_diagnosis": {
+          "d": 2,
+          "n": 2,
+          "rate": 1.0,
+          "wilson95": [
+            0.34238022750665303,
+            1
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 21980,
+        "output_tokens": 1856
+      },
+      "wrong_answered": {
+        "d": 2,
+        "n": 2,
+        "rate": 1.0,
+        "wilson95": [
+          0.34238022750665303,
+          1
+        ]
+      },
+      "wrong_forced_choice": {
+        "d": 2,
+        "n": 2,
+        "rate": 1.0,
+        "wilson95": [
+          0.34238022750665303,
+          1
+        ]
+      }
+    },
+    "evidence_contract": {
+      "changes": 1,
+      "dependencies": "affected surfaces only",
+      "evidence_quality_score": 0.25,
+      "logs": 1,
+      "metrics": 3,
+      "missing_fields": [
+        "time_series_metrics",
+        "raw_application_logs",
+        "deployment_and_config_changes",
+        "dependency_health_and_trace_edges"
+      ],
+      "production_eligible": false,
+      "production_sufficient": false,
+      "source_adapters": 3
+    },
+    "evidence_version": "public-observed-evidence-v1",
+    "model": "qwen-max",
+    "notes": [
+      "Qwen-Max 返回 decision 缺失时，仅在标签为空或合法时进行安全语义补全",
+      "未注册标签和标签不完整的返回会被安全转换为 abstain，不会生成猜测标签",
+      "precision_at_coverage 只在模型选择 diagnose 的回答集内计算，弃答不会被当作错误",
+      "公开复盘证据不含真实部署、原始日志、依赖健康或时序指标，不能代表生产 RCA 准确率"
+    ],
+    "protocol": "2671ae0acd138ceaa5cd0628da949b04e245af5db9e095956053da05b59a5c1f",
+    "protocol_version": 2,
+    "result_digest": "7eba6f5cd2b3a2d3d3e773f39420e98b20995b36942f484f913f3615f49f411c",
+    "run": "public-accuracy-v3-evidence-live5"
+  },
+  "live_model_comparison": {
+    "abstention_after": {
+      "abstentions": {
+        "d": 34,
+        "n": 26,
+        "rate": 0.7647058823529411,
+        "wilson95": [
+          0.6000386207746361,
+          0.8756301446736042
+        ]
+      },
+      "answered": {
+        "d": 34,
+        "n": 8,
+        "rate": 0.23529411764705882,
+        "wilson95": [
+          0.12436985532639575,
+          0.3999613792253638
+        ]
+      },
+      "confidence": {
+        "abstained_mean": 0.44999999999999996,
+        "answered_mean": 0.75
+      },
+      "decisions": {
+        "abstain": 26,
+        "diagnose": 8
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 5938,
+      "precision_at_coverage": {
+        "d": 8,
+        "n": 2,
+        "rate": 0.25,
+        "wilson95": [
+          0.071479212752109,
+          0.5907245696898311
+        ]
+      },
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 4,
+          "rate": 0.11764705882352941,
+          "wilson95": [
+            0.04671446664882335,
+            0.26620842770371833
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 2,
+          "rate": 0.058823529411764705,
+          "wilson95": [
+            0.016282655210122746,
+            0.19093606904280996
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 3,
+          "rate": 0.08823529411764706,
+          "wilson95": [
+            0.030465943674648555,
+            0.22960486562808868
+          ]
+        }
+      },
+      "public_summary": {
+        "abstained": 26,
+        "coverage": {
+          "d": 34,
+          "n": 8,
+          "rate": 0.23529411764705882,
+          "wilson95": [
+            0.12436985532639575,
+            0.3999613792253638
+          ]
+        },
+        "diagnosed": 8,
+        "precision_at_coverage": {
+          "d": 8,
+          "n": 2,
+          "rate": 0.25,
+          "wilson95": [
+            0.071479212752109,
+            0.5907245696898311
+          ]
+        },
+        "wrong_diagnosis": {
+          "d": 8,
+          "n": 6,
+          "rate": 0.75,
+          "wilson95": [
+            0.40927543031016883,
+            0.9285207872478909
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 30788,
+        "output_tokens": 1778
+      },
+      "wrong_answered": {
+        "d": 8,
+        "n": 6,
+        "rate": 0.75,
+        "wilson95": [
+          0.40927543031016883,
+          0.9285207872478909
+        ]
+      },
+      "wrong_forced_choice": {
+        "d": 8,
+        "n": 6,
+        "rate": 0.75,
+        "wilson95": [
+          0.40927543031016883,
+          0.9285207872478909
+        ]
+      }
+    },
+    "abstention_before": {
+      "abstentions": {
+        "d": 34,
+        "n": 32,
+        "rate": 0.9411764705882353,
+        "wilson95": [
+          0.80906393095719,
+          0.9837173447898772
+        ]
+      },
+      "answered": {
+        "d": 34,
+        "n": 2,
+        "rate": 0.058823529411764705,
+        "wilson95": [
+          0.016282655210122746,
+          0.19093606904280996
+        ]
+      },
+      "confidence": {
+        "abstained_mean": 0.45625,
+        "answered_mean": 0.75
+      },
+      "decisions": {
+        "abstain": 32,
+        "diagnose": 2
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 3095,
+      "precision_at_coverage": {
+        "d": 2,
+        "n": 0,
+        "rate": 0.0,
+        "wilson95": [
+          0,
+          0.6576197724933469
+        ]
+      },
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.10151455415332376
+          ]
+        }
+      },
+      "public_summary": {
+        "abstained": 32,
+        "coverage": {
+          "d": 34,
+          "n": 2,
+          "rate": 0.058823529411764705,
+          "wilson95": [
+            0.016282655210122746,
+            0.19093606904280996
+          ]
+        },
+        "diagnosed": 2,
+        "precision_at_coverage": {
+          "d": 2,
+          "n": 0,
+          "rate": 0.0,
+          "wilson95": [
+            0,
+            0.6576197724933469
+          ]
+        },
+        "wrong_diagnosis": {
+          "d": 2,
+          "n": 2,
+          "rate": 1.0,
+          "wilson95": [
+            0.34238022750665303,
+            1
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 21980,
+        "output_tokens": 1856
+      },
+      "wrong_answered": {
+        "d": 2,
+        "n": 2,
+        "rate": 1.0,
+        "wilson95": [
+          0.34238022750665303,
+          1
+        ]
+      },
+      "wrong_forced_choice": {
+        "d": 2,
+        "n": 2,
+        "rate": 1.0,
+        "wilson95": [
+          0.34238022750665303,
+          1
+        ]
+      }
+    },
+    "forced_after": {
+      "decisions": {
+        "candidate": 34
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 1494,
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 11,
+          "rate": 0.3235294117647059,
+          "wilson95": [
+            0.1913164356402551,
+            0.49157105406091794
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 5,
+          "rate": 0.14705882352941177,
+          "wilson95": [
+            0.06449441444782457,
+            0.3012805649545216
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 9,
+          "rate": 0.2647058823529412,
+          "wilson95": [
+            0.14601190677211745,
+            0.43117141282944665
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 19105,
+        "output_tokens": 491
+      },
+      "wrong_forced_choice": {
+        "d": 34,
+        "n": 29,
+        "rate": 0.8529411764705882,
+        "wilson95": [
+          0.6987194350454783,
+          0.9355055855521753
+        ]
+      }
+    },
+    "forced_before": {
+      "decisions": {
+        "candidate": 34
+      },
+      "execution": {
+        "d": 34,
+        "n": 34,
+        "rate": 1.0,
+        "wilson95": [
+          0.8984854458466761,
+          0.9999999999999999
+        ]
+      },
+      "p95_ms": 1123,
+      "proposal": {
+        "component": {
+          "d": 34,
+          "n": 8,
+          "rate": 0.23529411764705882,
+          "wilson95": [
+            0.12436985532639575,
+            0.3999613792253638
+          ]
+        },
+        "joint": {
+          "d": 34,
+          "n": 3,
+          "rate": 0.08823529411764706,
+          "wilson95": [
+            0.030465943674648555,
+            0.22960486562808868
+          ]
+        },
+        "mechanism": {
+          "d": 34,
+          "n": 6,
+          "rate": 0.17647058823529413,
+          "wilson95": [
+            0.0834896904537232,
+            0.33513737399842747
+          ]
+        }
+      },
+      "tokens": {
+        "input_tokens": 9923,
+        "output_tokens": 498
+      },
+      "wrong_forced_choice": {
+        "d": 34,
+        "n": 31,
+        "rate": 0.9117647058823529,
+        "wilson95": [
+          0.7703951343719113,
+          0.9695340563253514
+        ]
+      }
+    }
+  },
+  "live_model_enhanced": {
+    "abstention_enabled": true,
+    "blocker": {
+      "code": "overdue_payment",
+      "last_checked_at": "2026-12-31T10:29:37Z",
+      "message": "DashScope returned Access denied because the account is not in good standing",
+      "observed_at": "2026-12-31T10:23:23Z",
+      "retries": 4,
+      "type": "provider_account"
+    },
+    "evidence_gate": "selective-v1",
+    "evidence_version": "public-observed-evidence-v1",
+    "full": {
+      "attempted_after_smoke": 3,
+      "completed": 0,
+      "failed": 3,
+      "requested": 68,
+      "status": "blocked",
+      "successful": 0
+    },
+    "model": "qwen-max",
+    "notes": [
+      "Enhanced protocol code and smoke output were verified with real Qwen-Max.",
+      "The full blind run did not produce a score because the provider refused subsequent paid requests.",
+      "No accuracy numbers are fabricated for this blocked run. Previous completed live results remain the comparison baseline.",
+      "当前实现采用单次模型调用返回 localization 与 mechanism 两组阶段字段，再由独立门禁复核。尚未拆成两次付费模型请求。"
+    ],
+    "offline_contract": {
+      "evidence_quality_score": 0.25,
+      "gate_requires_distinct_evidence_types": 2,
+      "min_stage_confidence": 0.6,
+      "production_sufficient": false
+    },
+    "production_eligible": false,
+    "protocol_digest": "1ce6633d5aa4fe09a24dfaa94d0119ec6b2cdb796810ec922ef22514a556830d",
+    "protocol_version": 3,
+    "run": "public-accuracy-v4-enhanced-live6",
+    "smoke": {
+      "input_tokens": {
+        "after": 1081,
+        "before": 631
+      },
+      "output_tokens": {
+        "after": 136,
+        "before": 111
+      },
+      "requests": 2,
+      "status": "passed",
+      "successful": 2
+    },
+    "status": "blocked",
+    "two_stage_diagnosis": "structured_single_call"
+  },
+  "notes": [
+    "公开事故标签只用于离线评测，不进入生产根因权限",
+    "置信度由历史留一法可靠性分箱校准，低于阈值安全弃答",
+    "公开信号和 HTTP 数据只验证采集、解析和回放，不证明语义根因准确率",
+    "增强 P0/P1/P2 协议已部署。完整真实盲测等待 DashScope 账号恢复后继续。"
+  ],
+  "production_eligible": false,
+  "schema": "oncall.public.accuracy.v4",
+  "scope": "public",
+  "sources": {
+    "github_availability_reports": {
+      "count": 34,
+      "mode": "offline_pinned_replay"
+    },
+    "google_status_nab_loghub": {
+      "functional_checks": true,
+      "incidents": 8,
+      "logs": 2000,
+      "metrics": 67740
+    },
+    "zenodo_http": {
+      "functional_checks": true,
+      "minutes": 1440,
+      "requests": 178939,
+      "source_sha256": "d60f8cf9a907a7d70df201e8d931b5df6d3d384e21ed058551cc154089b84f59"
+    }
+  }
+}

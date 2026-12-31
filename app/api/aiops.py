@@ -2,34 +2,21 @@
 AIOps 智能运维接口
 """
 
-import hashlib
 import json
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
 
-from app.config import config
 from app.models.aiops import AIOpsRequest, DiagnosisJobCreated
 from app.services.alert_diagnosis_service import (
     IdempotencyConflictError,
     alert_diagnosis_service,
     parse_stream_cursor,
 )
+from app.services.diagnosis_workspace import authorize_subscription, diagnosis_actor
 
 router = APIRouter()
-
-
-def _actor(request: Request) -> tuple[str, bool]:
-    principal = getattr(request.state, "principal", None)
-    if principal is not None:
-        return f"user:{principal.user_id}", principal.role == "admin"
-    if getattr(request.state, "auth_kind", None) == "api_key":
-        # The trusted team machine credential is one principal; never persist the secret.
-        return "api-key:" + hashlib.sha256(config.api_key.encode()).hexdigest(), True
-    if not config.auth_enabled:
-        return "local-development", True
-    raise HTTPException(status_code=401, detail="Authentication required")
 
 
 @router.post("/aiops/jobs", status_code=202, response_model=DiagnosisJobCreated)
@@ -37,7 +24,7 @@ async def create_diagnosis_job(
     payload: AIOpsRequest, request: Request,
     idempotency_key: str = Header(min_length=1, max_length=200),
 ):
-    owner, _ = _actor(request)
+    owner = diagnosis_actor(request)[0]
     try:
         diagnosis_id = await alert_diagnosis_service.enqueue_manual(
             payload.session_id or "default", owner=owner, idempotency_key=idempotency_key,
@@ -52,14 +39,7 @@ async def diagnosis_job_events(
     diagnosis_id: str, request: Request, after_id: str | None = Query(default=None),
     last_event_id: str | None = Header(default=None),
 ):
-    owner, admin = _actor(request)
-    job = await alert_diagnosis_service.repository.get_job(diagnosis_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail="Diagnosis job not found")
-    if job.get("trigger") == "manual":
-        creator = job.get("alert", {}).get("owner")
-        if (creator is not None and creator != owner) or (creator is None and not admin):
-            raise HTTPException(status_code=403, detail="Diagnosis subscription is not permitted")
+    await authorize_subscription(request, alert_diagnosis_service.repository, diagnosis_id)
     try:
         cursor = parse_stream_cursor(after_id if after_id is not None else last_event_id or 0)
     except ValueError as exc:
@@ -77,7 +57,7 @@ async def diagnosis_job_events(
 
 
 @router.post("/aiops")
-async def diagnose_stream(request: AIOpsRequest):
+async def diagnose_stream(request: AIOpsRequest, http_request: Request):
     """
     AIOps 故障诊断接口（流式 SSE）
 
@@ -184,12 +164,14 @@ async def diagnose_stream(request: AIOpsRequest):
     Returns:
         SSE 事件流
     """
+    owner = diagnosis_actor(http_request)[0]
     session_id = request.session_id or "default"
     logger.info(f"[会话 {session_id}] 收到 AIOps 诊断请求（流式）")
 
     async def event_generator():
         try:
-            async for event in alert_diagnosis_service.diagnose_manual(session_id=session_id):
+            diagnosis_id = await alert_diagnosis_service.enqueue_manual(session_id, owner=owner)
+            async for event in alert_diagnosis_service.stream_job(diagnosis_id):
                 # 发送事件
                 yield {"event": "message", "data": json.dumps(event, ensure_ascii=False)}
 

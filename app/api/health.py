@@ -4,15 +4,16 @@ import asyncio
 import os
 from typing import Any
 
-import httpx
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from loguru import logger
 
 from app.config import config
+from app.core.maintenance import pod_draining
 from app.core.milvus_client import milvus_manager
 from app.db.session import database_manager
 from app.services.queue_observer import queue_observer
+from app.services.public_data_monitor import public_data_monitor
 
 router = APIRouter()
 
@@ -26,43 +27,42 @@ async def liveness() -> dict[str, str]:
     return result
 
 
+async def _probe(name, check):
+    try:
+        return await asyncio.wait_for(check, config.readiness_timeout_seconds)
+    except Exception as exc:
+        logger.warning("{} 就绪探针失败: {}", name, type(exc).__name__)
+        return None
+
+
 async def _readiness_response() -> JSONResponse:
     health_data: dict[str, Any] = {
         "service": config.app_name,
         "version": config.app_version,
     }
 
-    try:
-        milvus_healthy = await asyncio.wait_for(
-            asyncio.to_thread(milvus_manager.health_check), config.readiness_timeout_seconds
+    if pod_draining():
+        return JSONResponse(
+            {"code": 503, "message": "实例正在排空", "data": {**health_data, "status": "draining"}},
+            status_code=503,
+            headers={"Retry-After": "5"},
         )
-    except Exception as exc:
-        logger.warning("Milvus 健康检查失败: {}", exc)
-        milvus_healthy = False
+
+    milvus_healthy, postgres_healthy, observed = await asyncio.gather(
+        _probe("Milvus", asyncio.to_thread(milvus_manager.health_check)),
+        _probe("PostgreSQL", database_manager.health_check()),
+        _probe("RabbitMQ", queue_observer.rabbitmq_queues()),
+    )
     health_data["milvus"] = {
         "status": "connected" if milvus_healthy else "disconnected",
     }
 
-    try:
-        postgres_healthy = await asyncio.wait_for(
-            database_manager.health_check(), config.readiness_timeout_seconds
-        )
-    except Exception as exc:
-        logger.warning("PostgreSQL 就绪探针失败: {}", type(exc).__name__)
-        postgres_healthy = False
     health_data["postgresql"] = {
         "status": "connected" if postgres_healthy else "disconnected",
     }
 
-    rabbitmq_healthy = False
-    queues: dict[str, Any] = {}
-    try:
-        queues = await asyncio.wait_for(
-            queue_observer.rabbitmq_queues(), config.readiness_timeout_seconds
-        )
-        rabbitmq_healthy = True
-    except (httpx.HTTPError, ValueError, TypeError, TimeoutError) as exc:
-        logger.warning("RabbitMQ 健康检查失败: {}", exc)
+    rabbitmq_healthy = isinstance(observed, dict)
+    queues = observed if rabbitmq_healthy else {}
     health_data["rabbitmq"] = {
         "status": "authenticated" if rabbitmq_healthy else "disconnected",
         "queues": queues,
@@ -73,7 +73,21 @@ async def _readiness_response() -> JSONResponse:
         for name in (config.celery_critical_queue, config.celery_default_queue)
     )
     health_data["diagnosis_workers"] = {"status": "available" if workers_healthy else "unavailable"}
-    ready = milvus_healthy and postgres_healthy and rabbitmq_healthy and workers_healthy
+    public_snapshot = public_data_monitor.snapshot()
+    health_data["public_data_monitor"] = {
+        "status": "running" if public_data_monitor.running else "stopped",
+        "checked_sources": public_snapshot["checked_sources"],
+        "ok_sources": public_snapshot["ok_sources"],
+        "active_incidents": public_snapshot["active_incidents"],
+        "production_eligible": False,
+    }
+    ready = (
+        milvus_healthy
+        and postgres_healthy
+        and rabbitmq_healthy
+        and workers_healthy
+        and not pod_draining()
+    )
     status_code = 200 if ready else 503
     health_data["status"] = "ready" if ready else "not_ready"
     return JSONResponse(
