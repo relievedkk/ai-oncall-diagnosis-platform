@@ -545,3 +545,245 @@ body {
         opacity: 0.34;
     }
 }
+
+/* UI UX Pro Max refinement pass
+ * The dashboard uses a restrained B2B control-center palette. Elevation is
+ * reserved for floating controls, while data surfaces rely on hairline
+ * borders, consistent spacing and semantic color. Labels are allowed to wrap
+ * so zoom and localization do not create clipped controls.
+ */
+:root {
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 20px;
+    --ui-space-6: 24px;
+    --ui-radius-control: 12px;
+    --ui-radius-card: 22px;
+    --ui-text-primary: #111827;
+    --ui-text-secondary: #5e6878;
+    --ui-text-tertiary: #7b8797;
+    --ui-line-subtle: #e4e9f1;
+    --ui-line-strong: #c5cfdd;
+    --ui-blue: #0875e1;
+    --ui-blue-soft: #eaf3ff;
+    --ui-shadow-card: 0 1px 2px rgb(21 38 66 / 0.035), 0 8px 24px rgb(21 38 66 / 0.045);
+}
+
+body {
+    letter-spacing: -0.005em;
+    color: var(--ui-text-primary);
+}
+
+.main-content > .oc-header,
+.main-content > .oc-board,
+.oc-wrap {
+    align-self: stretch;
+}
+
+.oc-wrap {
+    gap: var(--ui-space-6);
+}
+
+.sidebar-content {
+    padding-inline: var(--ui-space-3);
+}
+
+.oc-nav {
+    gap: var(--ui-space-6);
+}
+
+.nav-group {
+    gap: var(--ui-space-1);
+}
+
+.oc-nav .oc-icon {
+    color: var(--ui-text-tertiary);
+    opacity: 0.9;
+}
+
+.oc-nav button:hover .oc-icon,
+.oc-nav button:focus-visible .oc-icon,
+.oc-nav [aria-current='page'] .oc-icon {
+    color: var(--accent-text);
+    opacity: 1;
+}
+
+.oc-nav button,
+.history-item,
+.usage-summary-btn {
+    min-height: 40px;
+    border-radius: var(--ui-radius-control);
+}
+
+.oc-nav [aria-current='page']::before {
+    top: 8px;
+    bottom: 8px;
+}
+
+.oc-header h1,
+.command-hero h2,
+.card-heading h2,
+.oc-list-header h2 {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.oc-header h1 {
+    font-weight: 720;
+}
+
+.command-hero {
+    border-radius: 28px;
+    padding: 30px 32px;
+}
+
+.command-hero-rail {
+    gap: var(--ui-space-2);
+}
+
+.hero-chip {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+}
+
+.overview {
+    gap: var(--ui-space-6);
+}
+
+.board-card,
+.op-card,
+.oc-wrap .oc-table-card {
+    border-radius: var(--ui-radius-card);
+    border-color: var(--ui-line-subtle);
+    box-shadow: var(--ui-shadow-card);
+}
+
+.board-card:hover,
+.op-card:hover,
+.oc-wrap .oc-table-card:hover {
+    box-shadow: 0 2px 4px rgb(21 38 66 / 0.045), 0 14px 32px rgb(21 38 66 / 0.065);
+}
+
+.card-heading {
+    color: var(--ui-text-secondary);
+}
+
+.chart-legend span {
+    color: var(--ui-text-secondary);
+}
+
+.trend-graph {
+    border-radius: 12px;
+    overflow: visible;
+}
+
+.trend-graph svg {
+    filter: drop-shadow(0 2px 2px rgb(8 117 225 / 0.12));
+}
+
+.line-count,
+.line-failed {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.state-list {
+    gap: var(--ui-space-1);
+}
+
+.oc-stat {
+    min-height: 40px;
+    padding-block: var(--ui-space-2);
+}
+
+.period-picker select,
+#boardRefresh,
+.oc-search,
+#filterToggle {
+    min-height: 40px;
+    border-radius: var(--ui-radius-control);
+}
+
+.period-picker select {
+    border-color: var(--ui-line-subtle);
+}
+
+.oc-list-header {
+    min-height: 76px;
+    padding-block: var(--ui-space-5);
+}
+
+.oc-search,
+#filterToggle {
+    background: #f4f7fb;
+}
+
+.oc-jobs th,
+.oc-jobs td {
+    border-bottom-color: var(--ui-line-subtle);
+}
+
+.oc-jobs th {
+    min-height: 42px;
+    padding-block: 11px;
+    color: var(--ui-text-secondary);
+}
+
+.oc-jobs td {
+    padding-block: 14px;
+}
+
+.oc-jobs tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ui-text-primary: #f5f7fb;
+        --ui-text-secondary: #b7c0cf;
+        --ui-text-tertiary: #929eae;
+        --ui-line-subtle: #2b3646;
+        --ui-line-strong: #4a5a70;
+        --ui-blue: #54a8ff;
+        --ui-blue-soft: #163454;
+        --ui-shadow-card: 0 1px 4px rgb(0 0 0 / 0.22), 0 12px 30px rgb(0 0 0 / 0.13);
+    }
+
+    .oc-search,
+    #filterToggle {
+        background: #1a222e;
+    }
+}
+
+@media (max-width: 899px) {
+    .command-hero {
+        padding: 25px 24px 27px;
+    }
+
+    .command-hero-rail {
+        width: 100%;
+    }
+
+    .hero-chip {
+        flex: 0 1 auto;
+    }
+}
+
+@media (max-width: 375px) {
+    .command-hero {
+        padding: 22px 18px 24px;
+        border-radius: 22px;
+    }
+
+    .command-hero h2 {
+        font-size: 1.38rem;
+    }
+
+    .hero-chip {
+        min-height: 32px;
+        padding-inline: 9px;
+        font-size: 0.75rem;
+    }
+}
