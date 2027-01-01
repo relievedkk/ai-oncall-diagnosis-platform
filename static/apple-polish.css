@@ -37,8 +37,39 @@ body {
 }
 
 .sidebar-header .brand-mark {
-    background: linear-gradient(145deg, #147ff5 0%, #0754cf 100%);
-    box-shadow: 0 7px 18px rgb(10 100 216 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.42);
+    position: relative;
+    overflow: hidden;
+    border-radius: 31%;
+    background:
+        radial-gradient(circle at 28% 18%, rgb(255 255 255 / 0.28), transparent 34%),
+        linear-gradient(145deg, #188bff 0%, #0758d2 68%, #0643ad 100%);
+    box-shadow: 0 8px 18px rgb(10 100 216 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.46);
+}
+
+.sidebar-header .brand-mark::after,
+.login-card .brand-mark::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.brand-mark .oc-icon {
+    position: relative;
+    z-index: 1;
+    stroke-width: 1.85;
+}
+
+.login-card .brand-mark {
+    position: relative;
+    overflow: hidden;
+    border-radius: 30%;
+    background:
+        radial-gradient(circle at 28% 18%, rgb(255 255 255 / 0.3), transparent 34%),
+        linear-gradient(145deg, #188bff 0%, #0758d2 68%, #0643ad 100%);
+    box-shadow: 0 12px 25px rgb(10 100 216 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.46);
 }
 
 .sidebar-title {
